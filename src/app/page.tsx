@@ -9,6 +9,8 @@ import {
 import { supabase } from "@/lib/supabase";
 
 type Section = "Dashboard" | "AI Workspace" | "Riwayat Chat" | "Library" | "Profil" | "Pengaturan" | "Developer";
+type AIModel = { id: string; model: string; provider: string; providerName: string; name: string; contextLength?: number | null; pricing?: unknown };
+type ChatMessage = { role: "user" | "assistant"; content: string };
 
 const navigation = [
   { name: "Dashboard", icon: Home },
@@ -30,7 +32,11 @@ export default function HomePage() {
   const [name, setName] = useState("NEXORA User");
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
-  const [selectedModel, setSelectedModel] = useState("GPT-6");
+  const [selectedModel, setSelectedModel] = useState("bangunweb:");
+  const [models, setModels] = useState<AIModel[]>([]);
+  const [modelsLoading, setModelsLoading] = useState(false);
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
+  const [sending, setSending] = useState(false);
   const [chats, setChats] = useState<string[]>([]);
   const [mobileMenu, setMobileMenu] = useState(false);
 
@@ -39,6 +45,29 @@ export default function HomePage() {
 
     const savedModel = localStorage.getItem("nexora-model");
     if (savedModel) setSelectedModel(savedModel);
+
+    const apiBase = (process.env.NEXT_PUBLIC_NEXORA_API_URL || "").replace(/\\/$/, "");
+    if (apiBase) {
+      setModelsLoading(true);
+      fetch(`${apiBase}/api/models`)
+        .then(response => response.json())
+        .then(payload => {
+          const available: AIModel[] = Array.isArray(payload.models) ? payload.models : [];
+          setModels(available);
+          if (available.length > 0) {
+            const exists = available.some(model => model.id === (savedModel || selectedModel));
+            if (!exists) {
+              setSelectedModel(available[0].id);
+              localStorage.setItem("nexora-model", available[0].id);
+            }
+          }
+          if (available.length === 0) setNotice("Belum ada provider AI yang tersedia. Periksa API Key di backend Vercel.");
+        })
+        .catch(() => setNotice("Katalog model tidak dapat dimuat. Periksa koneksi backend NEXORA."))
+        .finally(() => setModelsLoading(false));
+    } else {
+      setNotice("Backend API belum dikonfigurasi. Tambahkan NEXT_PUBLIC_NEXORA_API_URL di Vercel.");
+    }
 
     try {
       setChats(JSON.parse(localStorage.getItem("nexora-chats") || "[]"));
@@ -156,14 +185,50 @@ export default function HomePage() {
     setNotice("");
   }
 
-  function sendMessage(event: FormEvent<HTMLFormElement>) {
+  async function sendMessage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!message.trim()) return;
+    const prompt = message.trim();
+    if (!prompt || sending) return;
+    if (!selectedModel || !selectedModel.includes(":")) {
+      setNotice("Pilih model AI terlebih dahulu.");
+      return;
+    }
 
-    const updated = [message.trim(), ...chats];
-    setChats(updated);
-    localStorage.setItem("nexora-chats", JSON.stringify(updated));
+    const nextMessages: ChatMessage[] = [...chatMessages, { role: "user", content: prompt }];
+    setChatMessages(nextMessages);
     setMessage("");
+    setSending(true);
+    setNotice("");
+
+    try {
+      const apiBase = (process.env.NEXT_PUBLIC_NEXORA_API_URL || "").replace(/\\/$/, "");
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError || !sessionData.session?.access_token) {
+        throw new Error("Sesi login tidak ditemukan. Silakan login kembali.");
+      }
+      const response = await fetch(`${apiBase}/api/chat`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${sessionData.session.access_token}`
+        },
+        body: JSON.stringify({ model: selectedModel, messages: nextMessages.slice(-40), max_tokens: 2048 })
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || "Permintaan AI gagal.");
+      const answer = payload.choices?.[0]?.message?.content;
+      if (typeof answer !== "string" || !answer.trim()) throw new Error("Provider tidak mengembalikan jawaban.");
+      const completed: ChatMessage[] = [...nextMessages, { role: "assistant", content: answer }];
+      setChatMessages(completed);
+      const updated = [prompt, ...chats];
+      setChats(updated);
+      localStorage.setItem("nexora-chats", JSON.stringify(updated));
+      localStorage.setItem("nexora-chat-messages", JSON.stringify(completed));
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "AI service sementara tidak tersedia.");
+    } finally {
+      setSending(false);
+    }
   }
 
   if (loading) {
@@ -365,13 +430,22 @@ export default function HomePage() {
             <div className="content-card">
               <div className="page-heading"><div><span className="eyebrow">WORKSPACE</span><h1>AI Workspace</h1><p>Chat interface preview.</p></div></div>
               <div className="chat-preview">
-                <div className="chat-welcome"><div className="chat-mark">N</div><h2>Your workspace starts here.</h2><p>AI connection is not active yet. Messages can be saved locally as a preview.</p></div>
-                {chats.slice(0, 8).reverse().map((chat, i) => <div className="local-message" key={i}>{chat}</div>)}
+                <div className="chat-toolbar">
+                  <label htmlFor="ai-model-select">MODEL AI</label>
+                  <select id="ai-model-select" value={selectedModel} onChange={event => { setSelectedModel(event.target.value); localStorage.setItem("nexora-model", event.target.value); }} disabled={modelsLoading || models.length === 0}>
+                    {models.length === 0 && <option value="">Model belum tersedia</option>}
+                    {models.map(model => <option key={model.id} value={model.id}>[{model.providerName}] {model.name}</option>)}
+                  </select>
+                  <span>{modelsLoading ? "Memuat model..." : `${models.length} model tersedia`}</span>
+                </div>
+                {chatMessages.length === 0 && <div className="chat-welcome"><div className="chat-mark">N</div><h2>Your workspace starts here.</h2><p>Pilih model AI dan mulai percakapan dengan NEXORA.</p></div>}
+                {chatMessages.map((item, i) => <div className={`local-message ${item.role === "assistant" ? "assistant-message" : "user-message"}`} key={i}><strong>{item.role === "assistant" ? "NEXORA AI" : "YOU"}</strong><p>{item.content}</p></div>)}
+                {notice && <p className="notice">{notice}</p>}
                 <form className="chat-input" onSubmit={sendMessage}>
-                  <input value={message} onChange={e => setMessage(e.target.value)} placeholder="Write a message..." />
-                  <button type="submit"><ArrowUpRight size={19} /></button>
+                  <input value={message} onChange={e => setMessage(e.target.value)} placeholder="Write a message..." disabled={sending} />
+                  <button type="submit" disabled={sending || !message.trim()}><ArrowUpRight size={19} /></button>
                 </form>
-                <small className="preview-caption">LOCAL PREVIEW · NO AI RESPONSE CONNECTION</small>
+                <small className="preview-caption">{sending ? "NEXORA SEDANG MENYIAPKAN JAWABAN..." : "AI GATEWAY · BANGUNWEB / OPENROUTER / GROQ"}</small>
               </div>
             </div>
           )}
