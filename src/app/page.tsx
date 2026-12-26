@@ -224,7 +224,7 @@ export default function HomePage() {
             return (
               <button key={item.name}
                 className={`nav-item ${section === item.name ? "active" : ""}`}
-                onClick={() => { setSection(item.name); setMobileMenu(false); }}>
+                onClick={() => { setSection(item.name as Section); setMobileMenu(false); }}>
                 <Icon size={19} strokeWidth={1.8} />
                 <span>{item.name}</span>
                 {section === item.name && <span className="nav-indicator" />}
@@ -360,7 +360,7 @@ export default function HomePage() {
           { name: "Library", icon: Library }
         ].map(item => {
           const Icon = item.icon;
-          return <button key={item.name} className={section === item.name ? "dock-active" : ""} onClick={() => setSection(item.name)}><Icon size={20} /><span>{item.name === "Riwayat Chat" ? "History" : item.name === "AI Workspace" ? "Workspace" : item.name}</span></button>;
+          return <button key={item.name} className={section === item.name ? "dock-active" : ""} onClick={() => setSection(item.name as Section)}><Icon size={20} /><span>{item.name === "Riwayat Chat" ? "History" : item.name === "AI Workspace" ? "Workspace" : item.name}</span></button>;
         })}
       </nav>
     </main>
