@@ -1,72 +1,112 @@
-const BASE_URL = "https://router.bangunweb.com/v1";
+const PROVIDERS = {
+  bangunweb: {
+    label: "BangunWeb",
+    baseUrl: "https://router.bangunweb.com/v1",
+    apiKey: process.env.BANGUNWEB_API_KEY
+  },
+  openrouter: {
+    label: "OpenRouter",
+    baseUrl: "https://openrouter.ai/api/v1",
+    apiKey: process.env.OPENROUTER_API_KEY
+  },
+  groq: {
+    label: "Groq",
+    baseUrl: "https://api.groq.com/openai/v1",
+    apiKey: process.env.GROQ_API_KEY
+  }
+};
 
 function cors(req, res) {
   const origins = (process.env.NEXORA_ALLOWED_ORIGINS ||
     "https://localhost,capacitor://localhost,http://localhost:3000")
-    .split(",").map(x => x.trim());
-
+    .split(",").map(value => value.trim());
   const origin = req.headers.origin;
-
-  if (origin && !origins.includes(origin)) {
-    return false;
-  }
-
+  if (origin && !origins.includes(origin)) return false;
   if (origin) {
     res.setHeader("Access-Control-Allow-Origin", origin);
     res.setHeader("Vary", "Origin");
   }
-
   res.setHeader("Access-Control-Allow-Methods", "GET, OPTIONS");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
   return true;
+}
+
+async function loadProviderModels(provider, config) {
+  if (!config.apiKey) {
+    return { provider, label: config.label, configured: false, models: [] };
+  }
+
+  const response = await fetch(`${config.baseUrl}/models`, {
+    headers: {
+      Authorization: `Bearer ${config.apiKey}`,
+      Accept: "application/json"
+    },
+    signal: AbortSignal.timeout(20000)
+  });
+  if (!response.ok) {
+    throw new Error(`${config.label} returned ${response.status}`);
+  }
+
+  const payload = await response.json();
+  const items = Array.isArray(payload.data) ? payload.data : [];
+  const models = items
+    .filter(item => {
+      const outputs = item.architecture?.output_modalities;
+      return !outputs || outputs.includes("text") ||
+        item.bangunweb?.kind === "mode";
+    })
+    .map(item => ({
+      id: `${provider}:${item.id}`,
+      model: item.id,
+      provider,
+      providerName: config.label,
+      name: item.name || item.id,
+      description: item.description || "",
+      contextLength: item.context_length || null,
+      pricing: item.pricing || null,
+      capabilities: item.architecture?.output_modalities || ["text"]
+    }));
+
+  return { provider, label: config.label, configured: true, count: models.length, models };
 }
 
 module.exports = async function handler(req, res) {
   if (!cors(req, res)) {
     return res.status(403).json({ error: "Origin not allowed" });
   }
-
-  if (req.method === "OPTIONS") {
-    return res.status(204).end();
-  }
-
+  if (req.method === "OPTIONS") return res.status(204).end();
   if (req.method !== "GET") {
     return res.status(405).json({ error: "Method not allowed" });
   }
 
   try {
-    const response = await fetch(`${BASE_URL}/models`, {
-      headers: { Accept: "application/json" },
-      signal: AbortSignal.timeout(20000)
-    });
+    const entries = await Promise.all(Object.entries(PROVIDERS).map(async ([provider, config]) => {
+      try {
+        return await loadProviderModels(provider, config);
+      } catch (error) {
+        console.error(`${provider} model catalog error:`, error?.message || error);
+        return {
+          provider,
+          label: config.label,
+          configured: Boolean(config.apiKey),
+          error: "Model catalog temporarily unavailable",
+          models: []
+        };
+      }
+    }));
 
-    if (!response.ok) {
-      return res.status(502).json({
-        error: "Unable to retrieve model catalog"
-      });
-    }
-
-    const result = await response.json();
-    const models = (result.data || []).filter(model => {
-      const outputs = model.architecture?.output_modalities;
-      return !outputs || outputs.includes("text") ||
-        model.bangunweb?.kind === "mode";
-    });
-
-    res.setHeader(
-      "Cache-Control",
-      "public, s-maxage=300, stale-while-revalidate=600"
-    );
-
+    const models = entries.flatMap(entry => entry.models || []);
+    res.setHeader("Cache-Control", "public, s-maxage=300, stale-while-revalidate=600");
     return res.status(200).json({
       success: true,
       count: models.length,
+      providers: entries.map(({ provider, label, configured, count, error }) => ({
+        provider, label, configured, count: count || 0, ...(error ? { error } : {})
+      })),
       models
     });
   } catch (error) {
-    console.error("Model catalog error:", error.message);
-    return res.status(502).json({
-      error: "Model catalog temporarily unavailable"
-    });
+    console.error("Model catalog error:", error?.message || error);
+    return res.status(502).json({ error: "Model catalog temporarily unavailable" });
   }
 };
