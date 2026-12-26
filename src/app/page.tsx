@@ -109,6 +109,7 @@ export default function HomePage() {
           email: enteredEmail,
           password: enteredPassword,
           options: {
+            emailRedirectTo: `${process.env.NEXT_PUBLIC_SITE_URL}/email-confirmed.html`,
             data: {
               full_name: enteredEmail.split("@")[0] || "NEXORA User"
             }
