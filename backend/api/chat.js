@@ -1,174 +1,147 @@
-const BASE_URL = "https://router.bangunweb.com/v1";
+const PROVIDERS = {
+  bangunweb: {
+    label: "BangunWeb",
+    baseUrl: "https://router.bangunweb.com/v1",
+    apiKey: process.env.BANGUNWEB_API_KEY
+  },
+  openrouter: {
+    label: "OpenRouter",
+    baseUrl: "https://openrouter.ai/api/v1",
+    apiKey: process.env.OPENROUTER_API_KEY
+  },
+  groq: {
+    label: "Groq",
+    baseUrl: "https://api.groq.com/openai/v1",
+    apiKey: process.env.GROQ_API_KEY
+  }
+};
 
 function cors(req, res) {
   const origins = (process.env.NEXORA_ALLOWED_ORIGINS ||
     "https://localhost,capacitor://localhost,http://localhost:3000")
-    .split(",").map(x => x.trim());
-
+    .split(",").map(value => value.trim());
   const origin = req.headers.origin;
 
-  if (origin && !origins.includes(origin)) {
-    return false;
-  }
-
+  if (origin && !origins.includes(origin)) return false;
   if (origin) {
     res.setHeader("Access-Control-Allow-Origin", origin);
     res.setHeader("Vary", "Origin");
   }
-
   res.setHeader("Access-Control-Allow-Methods", "POST, OPTIONS");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
   return true;
+}
+
+async function verifyUser(req) {
+  const supabaseUrl = process.env.SUPABASE_URL;
+  const supabaseKey = process.env.SUPABASE_ANON_KEY;
+  const authorization = req.headers.authorization || "";
+  const accessToken = authorization.startsWith("Bearer ")
+    ? authorization.slice(7)
+    : "";
+
+  if (!supabaseUrl || !supabaseKey || !accessToken) return null;
+
+  const response = await fetch(
+    `${supabaseUrl.replace(/\/$/, "")}/auth/v1/user`,
+    {
+      headers: {
+        apikey: supabaseKey,
+        Authorization: `Bearer ${accessToken}`
+      },
+      signal: AbortSignal.timeout(15000)
+    }
+  );
+  if (!response.ok) return null;
+  const user = await response.json();
+  return user?.id ? user : null;
+}
+
+function sendProviderRequest(provider, model, messages, maxTokens) {
+  const config = PROVIDERS[provider];
+  return fetch(`${config.baseUrl}/chat/completions`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${config.apiKey}`,
+      "Content-Type": "application/json",
+      ...(provider === "openrouter" ? {
+        "HTTP-Referer": process.env.NEXORA_SITE_URL || "https://nexora.ai",
+        "X-OpenRouter-Title": "NEXORA AI"
+      } : {})
+    },
+    body: JSON.stringify({
+      model,
+      messages,
+      max_tokens: maxTokens
+    }),
+    signal: AbortSignal.timeout(110000)
+  });
 }
 
 module.exports = async function handler(req, res) {
   if (!cors(req, res)) {
     return res.status(403).json({ error: "Origin not allowed" });
   }
-
-  if (req.method === "OPTIONS") {
-    return res.status(204).end();
-  }
-
+  if (req.method === "OPTIONS") return res.status(204).end();
   if (req.method !== "POST") {
     return res.status(405).json({ error: "Method not allowed" });
   }
 
-  const apiKey = process.env.BANGUNWEB_API_KEY;
-  const supabaseUrl = process.env.SUPABASE_URL;
-  const supabaseKey = process.env.SUPABASE_ANON_KEY;
-
-  if (!apiKey || !supabaseUrl || !supabaseKey) {
-    return res.status(503).json({
-      error: "Backend configuration incomplete"
-    });
-  }
-
   try {
-    const authorization = req.headers.authorization || "";
-    const accessToken = authorization.startsWith("Bearer ")
-      ? authorization.slice(7)
-      : "";
-
-    if (!accessToken) {
-      return res.status(401).json({
-        error: "Authentication required"
-      });
-    }
-
-    const userResponse = await fetch(
-      `${supabaseUrl.replace(/\/$/, "")}/auth/v1/user`,
-      {
-        headers: {
-          apikey: supabaseKey,
-          Authorization: `Bearer ${accessToken}`
-        },
-        signal: AbortSignal.timeout(15000)
-      }
-    );
-
-    if (!userResponse.ok) {
-      return res.status(401).json({
-        error: "Invalid or expired user session"
-      });
-    }
-
-    const user = await userResponse.json();
-
-    if (!user.id) {
-      return res.status(401).json({
-        error: "User verification failed"
-      });
+    const user = await verifyUser(req);
+    if (!user) {
+      return res.status(401).json({ error: "Authentication required or session expired" });
     }
 
     const body = req.body || {};
-    const model = String(body.model || "");
+    const modelRef = String(body.model || "");
+    const separator = modelRef.indexOf(":");
+    if (separator < 1) {
+      return res.status(400).json({ error: "Model must include its provider prefix" });
+    }
+
+    const provider = modelRef.slice(0, separator);
+    const model = modelRef.slice(separator + 1);
+    const config = PROVIDERS[provider];
     const messages = body.messages;
 
-    if (!model || !Array.isArray(messages) ||
-        messages.length === 0 || messages.length > 40) {
-      return res.status(400).json({
-        error: "Invalid model or messages"
-      });
+    if (!config || !config.apiKey) {
+      return res.status(503).json({ error: `${config?.label || "Selected provider"} is not configured on the server` });
+    }
+    if (!model || !Array.isArray(messages) || messages.length < 1 || messages.length > 40) {
+      return res.status(400).json({ error: "Invalid model or messages" });
     }
 
-    const validMessages = messages.every(message =>
-      ["system", "user", "assistant"].includes(message.role) &&
-      typeof message.content === "string" &&
-      message.content.length <= 20000
+    const validMessages = messages.every(item =>
+      item && ["system", "user", "assistant"].includes(item.role) &&
+      typeof item.content === "string" && item.content.length <= 20000
     );
-
     if (!validMessages) {
-      return res.status(400).json({
-        error: "Invalid message format"
-      });
+      return res.status(400).json({ error: "Invalid message format" });
     }
 
-    const catalogResponse = await fetch(`${BASE_URL}/models`, {
-      signal: AbortSignal.timeout(15000)
-    });
+    const maxTokens = Math.min(Math.max(Number(body.max_tokens) || 1024, 1), 4096);
+    const response = await sendProviderRequest(provider, model, messages, maxTokens);
+    const result = await response.json().catch(() => ({}));
 
-    if (!catalogResponse.ok) {
-      return res.status(502).json({
-        error: "Unable to validate selected model"
-      });
-    }
-
-    const catalog = await catalogResponse.json();
-    const allowed = (catalog.data || []).some(item =>
-      item.id === model &&
-      (
-        !item.architecture?.output_modalities ||
-        item.architecture.output_modalities.includes("text") ||
-        item.bangunweb?.kind === "mode"
-      )
-    );
-
-    if (!allowed) {
-      return res.status(400).json({
-        error: "Selected model is not available"
-      });
-    }
-
-    const aiResponse = await fetch(`${BASE_URL}/chat/completions`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        model,
-        messages,
-        max_tokens: Math.min(
-          Math.max(Number(body.max_tokens) || 1024, 1),
-          4096
-        )
-      }),
-      signal: AbortSignal.timeout(110000)
-    });
-
-    const result = await aiResponse.json();
-
-    if (!aiResponse.ok) {
-      console.error("BangunWeb error:", aiResponse.status);
-      return res.status(aiResponse.status).json({
-        error: result.error?.message || "AI provider request failed"
+    if (!response.ok) {
+      console.error(`${provider} provider error:`, response.status, result?.error?.message || "");
+      return res.status(response.status >= 500 ? 502 : response.status).json({
+        error: result?.error?.message || `${config.label} request failed`,
+        provider
       });
     }
 
     res.setHeader("Cache-Control", "no-store");
-
     return res.status(200).json({
       success: true,
+      provider,
       model: result.model || model,
-      choices: result.choices,
+      choices: result.choices || [],
       usage: result.usage || null
     });
   } catch (error) {
-    console.error("Chat error:", error.message);
-
-    return res.status(502).json({
-      error: "AI service temporarily unavailable"
-    });
+    console.error("NEXORA chat error:", error?.message || error);
+    return res.status(502).json({ error: "AI service temporarily unavailable" });
   }
 };
