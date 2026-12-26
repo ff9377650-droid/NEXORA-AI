@@ -46,7 +46,7 @@ export default function HomePage() {
     const savedModel = localStorage.getItem("nexora-model");
     if (savedModel) setSelectedModel(savedModel);
 
-    const apiBase = (process.env.NEXT_PUBLIC_NEXORA_API_URL || "").replace(/\\/$/, "");
+    const apiBase = (process.env.NEXT_PUBLIC_NEXORA_API_URL || "").replace(/\/$/, "");
     if (apiBase) {
       setModelsLoading(true);
       fetch(`${apiBase}/api/models`)
@@ -201,7 +201,7 @@ export default function HomePage() {
     setNotice("");
 
     try {
-      const apiBase = (process.env.NEXT_PUBLIC_NEXORA_API_URL || "").replace(/\\/$/, "");
+      const apiBase = (process.env.NEXT_PUBLIC_NEXORA_API_URL || "").replace(/\/$/, "");
       const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
       if (sessionError || !sessionData.session?.access_token) {
         throw new Error("Sesi login tidak ditemukan. Silakan login kembali.");
