@@ -1282,3 +1282,270 @@ input:focus-visible {
     transition-duration: .01ms !important;
   }
 }
+
+/* NEXORA MOTION SYSTEM */
+
+:root {
+  --motion-fast: 160ms;
+  --motion-normal: 260ms;
+  --motion-smooth: cubic-bezier(.2,.75,.25,1);
+}
+
+button, a, select, input {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button {
+  cursor: pointer;
+  transition:
+    transform var(--motion-fast) var(--motion-smooth),
+    box-shadow var(--motion-normal) var(--motion-smooth),
+    background var(--motion-normal) ease,
+    color var(--motion-normal) ease,
+    border-color var(--motion-normal) ease;
+}
+
+button:active {
+  transform: scale(.96);
+}
+
+.app-main {
+  animation: workspaceEnter .55s var(--motion-smooth) both;
+}
+
+.page-content {
+  animation: contentEnter .45s var(--motion-smooth) both;
+}
+
+.overview-card,
+.quick-grid button,
+.content-card {
+  transition:
+    transform .28s var(--motion-smooth),
+    box-shadow .28s ease,
+    border-color .28s ease;
+}
+
+.overview-card:hover,
+.quick-grid button:hover {
+  transform: translateY(-5px);
+  border-color: #d4dfef;
+  box-shadow: 9px 12px 23px #d3dce9, -7px -7px 18px #fff;
+}
+
+.overview-card:active,
+.quick-grid button:active {
+  transform: scale(.975);
+  box-shadow: inset 3px 3px 7px #d5dce8, inset -3px -3px 7px #fff;
+}
+
+.nav-item {
+  transition: all .22s var(--motion-smooth);
+}
+
+.nav-item:hover {
+  transform: translateX(3px);
+  background: #e9edf4;
+}
+
+.nav-item.active {
+  animation: navSelect .3s var(--motion-smooth);
+}
+
+.mobile-dock button {
+  transition: transform .22s var(--motion-smooth), color .2s ease, background .2s ease;
+}
+
+.mobile-dock button:active {
+  transform: translateY(2px) scale(.92);
+}
+
+.mobile-dock button.dock-active {
+  animation: dockSelect .3s var(--motion-smooth);
+}
+
+.welcome-banner {
+  animation: bannerEnter .7s var(--motion-smooth) both;
+  transition: box-shadow .3s ease, transform .3s ease;
+}
+
+.welcome-banner:hover {
+  box-shadow: 12px 16px 32px #cbd5e4, -7px -7px 20px #fff;
+}
+
+.banner-ring.ring-a {
+  animation: orbitFloat 12s linear infinite;
+}
+
+.banner-ring.ring-b {
+  animation: orbitFloat 16s linear infinite reverse;
+}
+
+.banner-core {
+  animation: coreFloat 4s ease-in-out infinite;
+}
+
+.primary-button,
+.welcome-banner button,
+.empty-state button {
+  transition: transform .2s var(--motion-smooth), box-shadow .2s ease, filter .2s ease;
+}
+
+.primary-button:hover,
+.welcome-banner button:hover,
+.empty-state button:hover {
+  filter: brightness(1.08);
+  transform: translateY(-2px);
+}
+
+.primary-button:active,
+.welcome-banner button:active {
+  transform: scale(.97);
+}
+
+button:focus-visible,
+select:focus-visible,
+input:focus-visible {
+  outline: 2px solid #6e91c0;
+  outline-offset: 3px;
+}
+
+.model-selector {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  padding: 13px 15px;
+  margin-top: 20px;
+  border: 1px solid #dce3ed;
+  border-radius: 13px;
+  background: #eaf0f8;
+  box-shadow: inset 2px 2px 5px #d9e0eb, inset -2px -2px 5px #fff;
+}
+
+.model-selector-info {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  color: #54769f;
+}
+
+.model-selector-info strong,
+.model-selector-info small {
+  display: block;
+}
+
+.model-selector-info strong {
+  font-size: 9px;
+  letter-spacing: 1.4px;
+}
+
+.model-selector-info small {
+  margin-top: 4px;
+  color: #929eaf;
+  font-size: 10px;
+}
+
+.model-selector select {
+  min-width: 112px;
+  padding: 10px 12px;
+  border: 1px solid #d6dfeb;
+  border-radius: 9px;
+  outline: none;
+  background: #f7f9fc;
+  color: #3e5d83;
+  font-size: 11px;
+  font-weight: 700;
+  box-shadow: 3px 3px 7px #dce2eb, -3px -3px 7px #fff;
+}
+
+.model-selector select:focus {
+  border-color: #7998bd;
+}
+
+.chat-input {
+  animation: contentEnter .45s .1s var(--motion-smooth) both;
+}
+
+.history-row {
+  transition: background .2s ease, transform .2s ease;
+}
+
+.history-row:hover {
+  background: #e8edf5;
+  transform: translateX(3px);
+}
+
+.avatar,
+.profile-avatar,
+.developer-logo {
+  transition: transform .3s var(--motion-smooth);
+}
+
+.avatar:hover,
+.profile-avatar:hover,
+.developer-logo:hover {
+  transform: scale(1.06) rotate(-3deg);
+}
+
+@keyframes workspaceEnter {
+  from { opacity: 0; transform: translateY(9px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes contentEnter {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes bannerEnter {
+  from { opacity: 0; transform: translateY(16px) scale(.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes navSelect {
+  from { transform: translateX(-4px); opacity: .7; }
+  to { transform: translateX(0); opacity: 1; }
+}
+
+@keyframes dockSelect {
+  0% { transform: scale(.9); }
+  65% { transform: scale(1.04); }
+  100% { transform: scale(1); }
+}
+
+@keyframes orbitFloat {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes coreFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-7px); }
+}
+
+@media(max-width:600px) {
+  .model-selector {
+    padding: 11px;
+  }
+
+  .model-selector select {
+    min-width: 100px;
+  }
+
+  .overview-card:hover,
+  .quick-grid button:hover {
+    transform: none;
+  }
+}
+
+@media(prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}

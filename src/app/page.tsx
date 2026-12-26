@@ -6,6 +6,7 @@ import {
   MessageSquare, Plus, Search, Settings, ShieldCheck, User,
   Info, LogOut, Menu, X
 } from "lucide-react";
+import { supabase } from "@/lib/supabase";
 
 type Section = "Dashboard" | "AI Workspace" | "Riwayat Chat" | "Library" | "Profil" | "Pengaturan" | "Developer";
 
@@ -29,20 +30,15 @@ export default function HomePage() {
   const [name, setName] = useState("NEXORA User");
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
+  const [selectedModel, setSelectedModel] = useState("GPT-6");
   const [chats, setChats] = useState<string[]>([]);
   const [mobileMenu, setMobileMenu] = useState(false);
 
   useEffect(() => {
     const timer = setTimeout(() => setLoading(false), 1800);
-    const session = localStorage.getItem("nexora-session");
-    const savedName = localStorage.getItem("nexora-name");
-    const savedEmail = localStorage.getItem("nexora-email");
 
-    if (session === "active") {
-      setLoggedIn(true);
-      setName(savedName || "NEXORA User");
-      setEmail(savedEmail || "");
-    }
+    const savedModel = localStorage.getItem("nexora-model");
+    if (savedModel) setSelectedModel(savedModel);
 
     try {
       setChats(JSON.parse(localStorage.getItem("nexora-chats") || "[]"));
@@ -50,14 +46,56 @@ export default function HomePage() {
       setChats([]);
     }
 
-    return () => clearTimeout(timer);
+    async function restoreSession() {
+      const { data, error } = await supabase.auth.getSession();
+
+      if (error) {
+        setNotice("Gagal memulihkan sesi. Silakan login kembali.");
+        return;
+      }
+
+      const user = data.session?.user;
+      if (user) {
+        setLoggedIn(true);
+        setEmail(user.email || "");
+        setName(
+          user.user_metadata?.full_name ||
+          user.email?.split("@")[0] ||
+          "NEXORA User"
+        );
+      }
+    }
+
+    restoreSession();
+
+    const { data: authListener } = supabase.auth.onAuthStateChange(
+      (_event, session) => {
+        if (session?.user) {
+          setLoggedIn(true);
+          setEmail(session.user.email || "");
+          setName(
+            session.user.user_metadata?.full_name ||
+            session.user.email?.split("@")[0] ||
+            "NEXORA User"
+          );
+        } else {
+          setLoggedIn(false);
+        }
+      }
+    );
+
+    return () => {
+      clearTimeout(timer);
+      authListener.subscription.unsubscribe();
+    };
   }, []);
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setNotice("Memproses autentikasi...");
 
     const data = new FormData(event.currentTarget);
-    const enteredEmail = String(data.get("email") || "");
+    const enteredEmail = String(data.get("email") || "").trim();
     const enteredPassword = String(data.get("password") || "");
 
     if (!enteredEmail || enteredPassword.length < 6) {
@@ -65,23 +103,56 @@ export default function HomePage() {
       return;
     }
 
-    const displayName = enteredEmail.split("@")[0] || "NEXORA User";
+    try {
+      if (mode === "register") {
+        const { data: result, error } = await supabase.auth.signUp({
+          email: enteredEmail,
+          password: enteredPassword,
+          options: {
+            data: {
+              full_name: enteredEmail.split("@")[0] || "NEXORA User"
+            }
+          }
+        });
 
-    localStorage.setItem("nexora-session", "active");
-    localStorage.setItem("nexora-name", displayName);
-    localStorage.setItem("nexora-email", enteredEmail);
+        if (error) throw error;
 
-    setName(displayName);
-    setEmail(enteredEmail);
-    setLoggedIn(true);
-    setSection("Dashboard");
-    setNotice("");
+        if (!result.session) {
+          setNotice("Pendaftaran berhasil. Periksa email untuk konfirmasi akun sebelum login.");
+          return;
+        }
+
+        setNotice("Akun berhasil dibuat.");
+      } else {
+        const { error } = await supabase.auth.signInWithPassword({
+          email: enteredEmail,
+          password: enteredPassword
+        });
+
+        if (error) throw error;
+        setNotice("");
+      }
+
+      setSection("Dashboard");
+    } catch (error) {
+      const message = error instanceof Error
+        ? error.message
+        : "Terjadi kesalahan autentikasi.";
+      setNotice(message);
+    }
   }
 
-  function logout() {
-    localStorage.removeItem("nexora-session");
+  async function logout() {
+    const { error } = await supabase.auth.signOut();
+
+    if (error) {
+      setNotice("Gagal keluar: " + error.message);
+      return;
+    }
+
     setLoggedIn(false);
     setSection("Dashboard");
+    setNotice("");
   }
 
   function sendMessage(event: FormEvent<HTMLFormElement>) {
@@ -153,7 +224,7 @@ export default function HomePage() {
               <div className="form-heading">
                 <span className="eyebrow">YOUR JOURNEY STARTS HERE</span>
                 <h2>{mode === "login" ? "Welcome back" : "Create account"}</h2>
-                <p>{mode === "login" ? "Sign in to enter your workspace." : "Create your local preview account."}</p>
+                <p>{mode === "login" ? "Sign in to enter your workspace." : "Create your NEXORA account securely."}</p>
               </div>
 
               <form onSubmit={handleSubmit}>
@@ -196,7 +267,7 @@ export default function HomePage() {
 
               <div className="secure-note">
                 <ShieldCheck size={15} />
-                LOCAL PREVIEW · SERVER AUTHENTICATION NOT ACTIVE
+                SECURED BY SUPABASE AUTHENTICATION
               </div>
             </div>
           </div>
@@ -236,7 +307,7 @@ export default function HomePage() {
         <div className="sidebar-bottom">
           <div className="account-mini">
             <div className="avatar">{name.charAt(0).toUpperCase()}</div>
-            <div className="account-info"><strong>{name}</strong><small>Preview account</small></div>
+            <div className="account-info"><strong>{name}</strong><small>Authenticated account</small></div>
           </div>
           <button className="logout-button" onClick={logout}><LogOut size={17} /> Sign out</button>
         </div>
@@ -249,7 +320,7 @@ export default function HomePage() {
           <button className="mobile-menu-button" onClick={() => setMobileMenu(true)}><Menu size={21} /></button>
           <div className="breadcrumb">NEXORA <span>/</span> {section}</div>
           <div className="topbar-right">
-            <span className="system-status"><span /> PREVIEW MODE</span>
+            <span className="system-status"><span /> SECURE SESSION</span>
             <div className="avatar top-avatar">{name.charAt(0).toUpperCase()}</div>
           </div>
         </header>
