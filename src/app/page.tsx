@@ -13,6 +13,7 @@ import { ModelPanel, NewsPanel, WeatherPanel, type NexoraModel } from "@/compone
 type Section = "Noxa Music" | "Dashboard" | "AI Workspace" | "Riwayat Chat" | "Library" | "Profil" | "Pengaturan" | "Developer";
 type AIModel = { id: string; model: string; provider: string; providerName: string; name: string; contextLength?: number | null; pricing?: unknown };
 type ChatMessage = { role: "user" | "assistant"; content: string };
+type ChatSession = { id: string; title: string; messages: ChatMessage[]; modelId: string; updatedAt: number };
 
 const navigation = [
   { name: "Dashboard", icon: Home },
@@ -40,7 +41,8 @@ export default function HomePage() {
   const [modelsLoading, setModelsLoading] = useState(false);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [sending, setSending] = useState(false);
-  const [chats, setChats] = useState<string[]>([]);
+  const [chats, setChats] = useState<ChatSession[]>([]);
+  const [activeChatId, setActiveChatId] = useState<string | null>(null);
   const [mobileMenu, setMobileMenu] = useState(false);
   const [libraryTab, setLibraryTab] = useState<"news" | "weather">("news");
   const [authSubmitting, setAuthSubmitting] = useState(false);
@@ -129,7 +131,22 @@ export default function HomePage() {
     }
 
     try {
-      setChats(JSON.parse(localStorage.getItem("nexora-chats") || "[]"));
+      const savedSessions = JSON.parse(localStorage.getItem("nexora-chat-sessions") || "null");
+      if (Array.isArray(savedSessions)) {
+        setChats(savedSessions);
+      } else {
+        const legacyTitles = JSON.parse(localStorage.getItem("nexora-chats") || "[]");
+        const legacyMessages = JSON.parse(localStorage.getItem("nexora-chat-messages") || "[]");
+        const migrated: ChatSession[] = (Array.isArray(legacyTitles) ? legacyTitles : []).map((title: string, index: number) => ({
+          id: `legacy-${index}`,
+          title: String(title || "Percakapan lama"),
+          messages: index === 0 && Array.isArray(legacyMessages) ? legacyMessages : [],
+          modelId: savedModel || selectedModel,
+          updatedAt: Date.now() - index
+        }));
+        setChats(migrated);
+        if (migrated.length) localStorage.setItem("nexora-chat-sessions", JSON.stringify(migrated));
+      }
     } catch {
       setChats([]);
     }
@@ -285,9 +302,20 @@ export default function HomePage() {
       if (typeof answer !== "string" || !answer.trim()) throw new Error("Provider tidak mengembalikan jawaban.");
       const completed: ChatMessage[] = [...nextMessages, { role: "assistant", content: answer }];
       setChatMessages(completed);
-      const updated = [prompt, ...chats];
+      const sessionId = activeChatId || `chat-${Date.now()}`;
+      const existing = chats.find(chat => chat.id === sessionId);
+      const updatedSession: ChatSession = {
+        id: sessionId,
+        title: existing?.title || prompt.slice(0, 72),
+        messages: completed,
+        modelId: selectedModel,
+        updatedAt: Date.now()
+      };
+      const updated = [updatedSession, ...chats.filter(chat => chat.id !== sessionId)].sort((x, y) => y.updatedAt - x.updatedAt);
+      setActiveChatId(sessionId);
       setChats(updated);
-      localStorage.setItem("nexora-chats", JSON.stringify(updated));
+      localStorage.setItem("nexora-chat-sessions", JSON.stringify(updated));
+      localStorage.setItem("nexora-chats", JSON.stringify(updated.map(chat => chat.title)));
       localStorage.setItem("nexora-chat-messages", JSON.stringify(completed));
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "AI service sementara tidak tersedia.");
@@ -522,9 +550,14 @@ export default function HomePage() {
           {section === "Riwayat Chat" && (
             <div className="content-card">
               <div className="page-heading"><div><span className="eyebrow">{tr("AKTIVITAS ANDA", "YOUR ACTIVITY")}</span><h1>{tr("Riwayat Chat", "Chat History")}</h1><p>{tr("Pesan yang tersimpan di perangkat ini.", "Messages saved on this device.")}</p></div></div>
-              {chats.length === 0 ? <div className="empty-state"><Clock3 size={30} /><h3>{tr("Belum ada percakapan", "No conversations yet")}</h3><p>{tr("Riwayat chat lokal akan muncul di sini.", "Your local chat history will appear here.")}</p><button onClick={() => setSection("AI Workspace")}>{tr("Mulai percakapan", "Start a conversation")}</button></div> :
-                chats.map((chat, i) => <div className="history-row" key={i}><MessageSquare size={18} /><span>{chat}</span><small>Local</small></div>)}
-              {chats.length > 0 && <button className="text-action" onClick={() => { setChats([]); localStorage.removeItem("nexora-chats"); }}>{tr("Hapus riwayat", "Clear history")}</button>}
+              <button className="text-action" onClick={() => { setActiveChatId(null); setChatMessages([]); setMessage(""); setNotice(""); setSection("AI Workspace"); }}>{tr("Percakapan baru", "New conversation")}</button>
+              {chats.length === 0 ? <div className="empty-state"><Clock3 size={30} /><h3>{tr("Belum ada percakapan", "No conversations yet")}</h3><p>{tr("Riwayat chat lokal akan muncul di sini.", "Your local chat history will appear here.")}</p><button onClick={() => { setActiveChatId(null); setChatMessages([]); setSection("AI Workspace"); }}>{tr("Mulai percakapan", "Start a conversation")}</button></div> :
+                chats.map(chat => <div className="history-row" key={chat.id} role="button" tabIndex={0}
+                  onClick={() => { setActiveChatId(chat.id); setChatMessages(chat.messages || []); setSelectedModel(chat.modelId || selectedModel); if (chat.modelId) localStorage.setItem("nexora-model", chat.modelId); setMessage(""); setNotice(""); setSection("AI Workspace"); }}
+                  onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setActiveChatId(chat.id); setChatMessages(chat.messages || []); setSelectedModel(chat.modelId || selectedModel); if (chat.modelId) localStorage.setItem("nexora-model", chat.modelId); setMessage(""); setNotice(""); setSection("AI Workspace"); } }}>
+                  <MessageSquare size={18} /><span>{chat.title}</span><small>{chat.messages?.length ? `${chat.messages.length} pesan` : "Percakapan lama"}</small>
+                </div>)}
+              {chats.length > 0 && <button className="text-action" onClick={() => { setChats([]); setActiveChatId(null); setChatMessages([]); localStorage.removeItem("nexora-chat-sessions"); localStorage.removeItem("nexora-chats"); localStorage.removeItem("nexora-chat-messages"); }}>{tr("Hapus riwayat", "Clear history")}</button>}
             </div>
           )}
 
