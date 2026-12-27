@@ -425,45 +425,6 @@ export function NoxaMusicPanel() {
         </div>
       )}
 
-      <div className="noxa-player-card">
-        <div className="noxa-artwork">
-          <AudioLines size={58} strokeWidth={1.2} />
-          <span>NOXA MUSIC</span>
-        </div>
-        <div className="noxa-track-info">
-          <span className="noxa-label">NOW PLAYING</span>
-          <h2>{active?.title || "Belum ada musik diputar"}</h2>
-          <p>{active?.artist || "Tambahkan musik dari perangkat atau sumber online"}</p>
-        </div>
-        <div className="noxa-controls">
-          <button onClick={previousTrack} disabled={tracks.length < 2} aria-label="Previous">
-            <SkipBack />
-          </button>
-          <button className="noxa-play-button" onClick={togglePlayback} disabled={!active} aria-label="Play or pause">
-            {playing ? <Pause /> : <Play />}
-          </button>
-          <button onClick={nextTrack} disabled={tracks.length < 2} aria-label="Next">
-            <SkipForward />
-          </button>
-        </div>
-        <div className="noxa-volume">
-          <Volume2 size={17} />
-          <input
-            type="range"
-            min="0"
-            max="100"
-            value={volume}
-            onChange={event => {
-              const value = Number(event.target.value);
-              if (audioRef.current) audioRef.current.volume = value / 100;
-              setVolume(value);
-            }}
-            aria-label="Volume"
-          />
-          <span>{Math.round(volume)}%</span>
-        </div>
-      </div>
-
       <nav className="noxa-app-nav" aria-label="Noxa Music navigation">
         <button className={tab === "home" ? "active" : ""} onClick={() => setTab("home")}><House size={18}/><span>Home</span></button>
         <button className={tab === "search" ? "active" : ""} onClick={() => setTab("search")}><Search size={18}/><span>Search</span></button>
@@ -477,7 +438,7 @@ export function NoxaMusicPanel() {
             <span className="noxa-label">YOUR SOUND. YOUR SPACE.</span>
             <h2>Find your<br/><span>next favorite.</span></h2>
             <p>Temukan musik dan putar langsung dari YouTube.</p>
-            <button onClick={() => setTab("search")}><Search size={17}/> Explore music</button>
+            <button onClick={() => setTab("search")}><Search size={17}/> Cari musik di YouTube</button>
           </section>
           <section className="noxa-home-section">
             <div className="noxa-home-section-head"><div><span className="noxa-label">DISCOVER</span><h2>Made for your mood</h2></div><button onClick={() => setTab("search")}>Explore <span>→</span></button></div>
