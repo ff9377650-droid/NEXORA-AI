@@ -312,7 +312,7 @@ export default function HomePage() {
       setImagePrompt("");
       if (imageModels.length === 0) {
         setImageModelsLoading(true);
-        const apiBase = (process.env.NEXT_PUBLIC_NEXORA_API_URL || "https://nexora-backend-mocha.vercel.app").replace(/\\/$/, "");
+        const apiBase = (process.env.NEXT_PUBLIC_NEXORA_API_URL || "https://nexora-backend-mocha.vercel.app").replace(/\/$/, "");
         fetch(apiBase + "/api/image-models")
           .then(async response => { const data = await response.json(); if (!response.ok) throw new Error(data.error || "Katalog model gambar gagal dimuat."); return data; })
           .then(data => { const available = Array.isArray(data.models) ? data.models : []; setImageModels(available); if (available[0]) setImageModel(available[0].id); })
@@ -348,7 +348,7 @@ export default function HomePage() {
       const { data: sessionData } = await supabase.auth.getSession();
       const token = sessionData.session?.access_token;
       if (!token) throw new Error("Sesi login tidak ditemukan. Silakan login kembali.");
-      const apiBase = (process.env.NEXT_PUBLIC_NEXORA_API_URL || "https://nexora-backend-mocha.vercel.app").replace(/\\/$/, "");
+      const apiBase = (process.env.NEXT_PUBLIC_NEXORA_API_URL || "https://nexora-backend-mocha.vercel.app").replace(/\/$/, "");
       const response = await fetch(apiBase + "/api/generate-image", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
