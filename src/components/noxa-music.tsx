@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   AudioLines, Music2, Play, Pause, SkipBack, SkipForward,
   ListMusic, Search, Download, Heart, Upload, Volume2,
-  Headphones, Waves, ChevronDown, Trash2, Square, Youtube, House, UserRound
+  Headphones, Waves, ChevronDown, Trash2, Square, House, UserRound
 } from "lucide-react";
 
 type Track = {
@@ -409,7 +409,7 @@ export function NoxaMusicPanel() {
           </div>
           <div className="noxa-youtube-now-playing">
             <div className="noxa-youtube-now-copy">
-              <span className="noxa-label"><Youtube size={13} /> NOW PLAYING · YOUTUBE</span>
+              <span className="noxa-label"><Music2 size={13} /> NOW PLAYING · YOUTUBE</span>
               <strong>{selectedYoutube.title}</strong>
               <small>{selectedYoutube.artist}</small>
             </div>
@@ -450,7 +450,7 @@ export function NoxaMusicPanel() {
             <div className="noxa-section-heading"><div><h2>Hasil YouTube</h2><p>{youtubeResults.length} video ditemukan</p></div><button onClick={() => setTab("search")}>Lihat semua</button></div>
             {youtubeResults.slice(0,5).map(video => <div className="noxa-track-row" key={video.videoId}>
               <button className="noxa-track-select" onClick={() => playYouTubeVideo(video)}>
-                {video.image ? <img src={video.image} alt="" width="88" height="58" style={{objectFit:"cover",borderRadius:9}}/> : <span className="noxa-track-icon"><Youtube size={19}/></span>}
+                {video.image ? <img src={video.image} alt="" width="88" height="58" style={{objectFit:"cover",borderRadius:9}}/> : <span className="noxa-track-icon"><Music2 size={19}/></span>}
                 <span className="noxa-track-name"><strong>{video.title}</strong><small>{video.artist} · YouTube</small></span>
               </button>
               <button className="noxa-track-delete" onClick={() => playYouTubeVideo(video)} aria-label={`Putar ${video.title}`}><Play size={17}/></button>
@@ -487,7 +487,7 @@ export function NoxaMusicPanel() {
             <div className="noxa-section-heading"><div><h2>Search results</h2><p>{youtubeResults.length} hasil dari YouTube</p></div></div>
             {youtubeResults.map(video => <div className="noxa-track-row" key={video.videoId}>
               <button className="noxa-track-select" onClick={() => playYouTubeVideo(video)}>
-                {video.image ? <img src={video.image} alt="" width="88" height="58" style={{objectFit:"cover",borderRadius:9}}/> : <span className="noxa-track-icon"><Youtube size={19}/></span>}
+                {video.image ? <img src={video.image} alt="" width="88" height="58" style={{objectFit:"cover",borderRadius:9}}/> : <span className="noxa-track-icon"><Music2 size={19}/></span>}
                 <span className="noxa-track-name"><strong>{video.title}</strong><small>{video.artist} · YouTube</small></span>
               </button>
               <button className="noxa-track-delete" onClick={() => playYouTubeVideo(video)} aria-label={`Play ${video.title}`}><Play size={17}/></button>
