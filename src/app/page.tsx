@@ -2,19 +2,21 @@
 
 import { useEffect, useState, type FormEvent, type ChangeEvent } from "react";
 import {
-  Activity, ArrowUpRight, Clock3, Cpu, Home, Library,
+  Activity, ArrowUpRight, Clock3, Cpu, Disc3, Home, Library,
   MessageSquare, Plus, Search, Settings, ShieldCheck, User,
   Info, LogOut, Menu, X
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { NoxaMusicPanel } from "@/components/noxa-music";
 import { ModelPanel, NewsPanel, WeatherPanel, type NexoraModel } from "@/components/nexora-features";
 
-type Section = "Dashboard" | "AI Workspace" | "Riwayat Chat" | "Library" | "Profil" | "Pengaturan" | "Developer";
+type Section = "Noxa Music" | "Dashboard" | "AI Workspace" | "Riwayat Chat" | "Library" | "Profil" | "Pengaturan" | "Developer";
 type AIModel = { id: string; model: string; provider: string; providerName: string; name: string; contextLength?: number | null; pricing?: unknown };
 type ChatMessage = { role: "user" | "assistant"; content: string };
 
 const navigation = [
   { name: "Dashboard", icon: Home },
+  { name: "Noxa Music", icon: Disc3 },
   { name: "AI Workspace", icon: MessageSquare },
   { name: "Riwayat Chat", icon: Clock3 },
   { name: "Library", icon: Library },
@@ -476,6 +478,7 @@ export default function HomePage() {
 
               <div className="section-title"><div><h2>Quick access</h2><p>Continue to a workspace section</p></div></div>
               <div className="quick-grid">
+                <button onClick={() => setSection("Noxa Music")}><Disc3 /><span><strong>Noxa Music</strong><small>Ad-free music player</small></span><ArrowUpRight /></button>
                 <button onClick={() => setSection("AI Workspace")}><MessageSquare /><span><strong>AI Workspace</strong><small>Open chat interface</small></span><ArrowUpRight /></button>
                 <button onClick={() => setSection("Riwayat Chat")}><Clock3 /><span><strong>Chat history</strong><small>View saved conversations</small></span><ArrowUpRight /></button>
                 <button onClick={() => setSection("Library")}><Library /><span><strong>My Library</strong><small>Manage local files</small></span><ArrowUpRight /></button>
@@ -516,6 +519,12 @@ export default function HomePage() {
               {chats.length === 0 ? <div className="empty-state"><Clock3 size={30} /><h3>No conversations yet</h3><p>Your local chat history will appear here.</p><button onClick={() => setSection("AI Workspace")}>Start a conversation</button></div> :
                 chats.map((chat, i) => <div className="history-row" key={i}><MessageSquare size={18} /><span>{chat}</span><small>Local</small></div>)}
               {chats.length > 0 && <button className="text-action" onClick={() => { setChats([]); localStorage.removeItem("nexora-chats"); }}>Clear history</button>}
+            </div>
+          )}
+
+          {true && (
+            <div className={`content-card noxa-content-shell ${section !== "Noxa Music" ? "noxa-panel-hidden" : ""}`}>
+              <NoxaMusicPanel />
             </div>
           )}
 
@@ -615,6 +624,7 @@ export default function HomePage() {
       <nav className="mobile-dock">
         {[
           { name: "Dashboard", icon: Home },
+  { name: "Noxa Music", icon: Disc3 },
           { name: "AI Workspace", icon: MessageSquare },
           { name: "Riwayat Chat", icon: Clock3 },
           { name: "Library", icon: Library }
