@@ -440,6 +440,22 @@ export function NoxaMusicPanel() {
             <p>Temukan musik dan putar langsung dari YouTube.</p>
             <button onClick={() => setTab("search")}><Search size={17}/> Cari musik di YouTube</button>
           </section>
+          <form className="noxa-home-search" onSubmit={event => { event.preventDefault(); setTab("search"); void searchYouTube(); }}>
+            <Search size={19}/>
+            <input value={query} onChange={event => setQuery(event.target.value)} placeholder="Cari judul lagu atau artis di YouTube..." aria-label="Cari lagu di YouTube"/>
+            <button type="submit" disabled={youtubeLoading}>{youtubeLoading ? "Mencari..." : "Cari"}</button>
+          </form>
+          {youtubeError && tab === "home" && <p className="noxa-helper">{youtubeError}</p>}
+          {youtubeResults.length > 0 && tab === "home" && <div className="noxa-track-list noxa-youtube-results">
+            <div className="noxa-section-heading"><div><h2>Hasil YouTube</h2><p>{youtubeResults.length} video ditemukan</p></div><button onClick={() => setTab("search")}>Lihat semua</button></div>
+            {youtubeResults.slice(0,5).map(video => <div className="noxa-track-row" key={video.videoId}>
+              <button className="noxa-track-select" onClick={() => playYouTubeVideo(video)}>
+                {video.image ? <img src={video.image} alt="" width="88" height="58" style={{objectFit:"cover",borderRadius:9}}/> : <span className="noxa-track-icon"><Youtube size={19}/></span>}
+                <span className="noxa-track-name"><strong>{video.title}</strong><small>{video.artist} · YouTube</small></span>
+              </button>
+              <button className="noxa-track-delete" onClick={() => playYouTubeVideo(video)} aria-label={`Putar ${video.title}`}><Play size={17}/></button>
+            </div>)}
+          </div>}
           <section className="noxa-home-section">
             <div className="noxa-home-section-head"><div><span className="noxa-label">DISCOVER</span><h2>Made for your mood</h2></div><button onClick={() => setTab("search")}>Explore <span>→</span></button></div>
             <div className="noxa-mood-grid">
