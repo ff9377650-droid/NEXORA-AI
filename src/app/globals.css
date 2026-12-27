@@ -1991,3 +1991,338 @@ input:focus-visible {
     padding: 12px;
   }
 }
+
+/* NEXORA MODEL SELECTOR */
+.nx-model-trigger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 16px 18px;
+  margin-top: 14px;
+  color: #f4f6ff;
+  background: linear-gradient(120deg, #18243c, #202b49);
+  border: 1px solid rgba(137, 157, 255, .3);
+  border-radius: 16px;
+  cursor: pointer;
+  text-align: left;
+  transition: .2s ease;
+}
+
+.nx-model-trigger:hover {
+  border-color: #8195ff;
+  transform: translateY(-1px);
+}
+
+.nx-model-trigger-info,
+.nx-model-trigger-action {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.nx-model-trigger-info > span:last-child {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.nx-model-trigger-info strong {
+  color: #f7f8ff;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.nx-model-trigger-info small {
+  color: #aab6d1;
+  font-size: 11px;
+}
+
+.nx-model-trigger-action {
+  color: #c5d0ff;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.nx-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  overflow-y: auto;
+  background: rgba(5, 9, 20, .78);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.nx-model-modal {
+  width: min(100%, 760px);
+  max-height: min(86vh, 820px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 22px;
+  color: #f4f6ff;
+  background: #111a2d;
+  border: 1px solid rgba(151, 169, 255, .23);
+  border-radius: 22px;
+  box-shadow: 0 28px 90px rgba(0, 0, 0, .48);
+  animation: nx-modal-enter .22s ease both;
+}
+
+@keyframes nx-modal-enter {
+  from { opacity: 0; transform: translateY(12px) scale(.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.nx-modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.nx-modal-header h2 {
+  margin: 6px 0;
+  color: #f7f8ff;
+  font-size: 23px;
+}
+
+.nx-modal-header p,
+.nx-heading p {
+  color: #aeb9d0;
+}
+
+.nx-modal-close {
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  display: grid;
+  place-items: center;
+  color: #dce3f5;
+  background: #202c43;
+  border: 1px solid #34425f;
+  border-radius: 11px;
+  cursor: pointer;
+}
+
+.nx-modal-close:hover {
+  color: #fff;
+  background: #344566;
+}
+
+.nx-model-modal .nx-model-tools {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.nx-model-modal .nx-search {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 12px;
+  color: #aebce0;
+  background: #1b2740;
+  border: 1px solid #34425f;
+  border-radius: 11px;
+}
+
+.nx-model-modal .nx-search input {
+  width: 100%;
+  min-width: 0;
+  padding: 12px 0;
+  color: #f5f7ff;
+  background: transparent;
+  border: 0;
+  outline: 0;
+}
+
+.nx-model-modal .nx-search input::placeholder {
+  color: #8998b5;
+}
+
+.nx-model-modal .nx-model-tools select {
+  max-width: 160px;
+  padding: 0 10px;
+  color: #eaf0ff;
+  background: #1b2740;
+  border: 1px solid #34425f;
+  border-radius: 11px;
+}
+
+.nx-model-modal .nx-model-list {
+  flex: 1;
+  max-height: 55vh;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+  align-content: start;
+  gap: 10px;
+  padding: 3px;
+}
+
+.nx-model-modal .nx-model-card {
+  width: 100%;
+  min-width: 0;
+  color: #f4f6ff;
+  background: #1a263d;
+  border: 1px solid #34425e;
+  border-radius: 13px;
+  text-align: left;
+}
+
+.nx-model-modal .nx-model-card:hover {
+  background: #243451;
+  border-color: #8195ff;
+}
+
+.nx-model-modal .nx-model-card.nx-model-active {
+  background: rgba(91, 112, 220, .2);
+  border-color: #8195ff;
+}
+
+.nx-model-modal .nx-model-info strong {
+  color: #f7f8ff;
+  font-size: 13px;
+}
+
+.nx-model-modal .nx-model-info small {
+  color: #b5c2dc;
+  font-size: 11px;
+}
+
+.nx-model-modal .nx-model-description {
+  color: #c4cee2;
+  font-size: 11px;
+  white-space: normal;
+}
+
+.nx-model-modal .nx-select-label {
+  color: #c4d0ff;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.nx-modal-header .nx-eyebrow,
+.nx-heading .nx-eyebrow {
+  color: #9eafff;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+}
+
+.nx-model-modal .nx-footnote {
+  margin: 14px 0 0;
+  color: #9eabc5;
+  font-size: 11px;
+}
+
+.nx-model-modal .nx-empty,
+.nx-model-modal .nx-loading {
+  color: #dce5f8;
+}
+
+/* NEWS AND WEATHER TEXT CONTRAST */
+.nx-news-body h2 {
+  color: #f4f6ff;
+  line-height: 1.45;
+}
+
+.nx-news-body p {
+  color: #c2cce0;
+  line-height: 1.65;
+}
+
+.nx-news-source {
+  color: #aebeff;
+}
+
+.nx-news-footer,
+.nx-news-footer small {
+  color: #aeb9d0;
+}
+
+.nx-news-footer a {
+  color: #aebeff;
+}
+
+.nx-weather-place {
+  color: #dce5f8;
+}
+
+.nx-weather-main {
+  color: #f5f7ff;
+}
+
+.nx-weather-main strong {
+  color: #ffffff;
+}
+
+.nx-weather-main span,
+.nx-weather-main small {
+  color: #c5d0e5;
+}
+
+.nx-weather-metrics > * {
+  color: #dce5f8;
+}
+
+.nx-weather-metrics span {
+  color: #b9c5dc;
+}
+
+.nx-weather-metrics strong {
+  color: #ffffff;
+}
+
+.nx-forecast-title {
+  color: #f4f6ff;
+}
+
+.nx-forecast-row {
+  color: #dce5f8;
+}
+
+@media (max-width: 600px) {
+  .nx-model-modal {
+    padding: 16px;
+    border-radius: 18px;
+  }
+
+  .nx-modal-header h2 {
+    font-size: 20px;
+  }
+
+  .nx-model-modal .nx-model-tools {
+    flex-direction: column;
+  }
+
+  .nx-model-modal .nx-model-tools select {
+    width: 100%;
+    max-width: none;
+    min-height: 42px;
+  }
+
+  .nx-model-modal .nx-model-list {
+    grid-template-columns: 1fr;
+    max-height: 55vh;
+  }
+
+  .nx-model-trigger {
+    align-items: flex-start;
+    padding: 14px;
+  }
+
+  .nx-model-trigger-action {
+    font-size: 10px;
+  }
+}

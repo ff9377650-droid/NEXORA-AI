@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   Check, CloudSun, Droplets, LoaderCircle, MapPin,
-  Newspaper, RefreshCw, Search, Wind
+  Newspaper, RefreshCw, Search, Wind, X, ChevronDown
 } from "lucide-react";
 
 const API = (
@@ -33,6 +33,7 @@ export function ModelPanel({
 }) {
   const [sort, setSort] = useState("recommended");
   const [query, setQuery] = useState("");
+  const [open, setOpen] = useState(false);
 
   const visible = useMemo(() => {
     const list = models.filter(model =>
@@ -47,95 +48,98 @@ export function ModelPanel({
     });
   }, [models, query, sort]);
 
+  const selected = models.find(model => model.id === selectedModel);
+
   return (
-    <section className="nx-feature">
+    <section className="nx-feature nx-model-panel">
       <div className="nx-heading">
         <div>
           <span className="nx-eyebrow">INTELLIGENCE CENTER</span>
           <h1>AI Models</h1>
-          <p>Pilih model untuk menjalankan percakapan AI.</p>
+          <p>Pilih model AI untuk menjalankan percakapan.</p>
         </div>
         <span className="nx-total">{models.length} MODELS</span>
       </div>
 
-      <div className="nx-model-tools">
-        <div className="nx-search">
-          <Search size={17} />
-          <input
-            value={query}
-            onChange={e => setQuery(e.target.value)}
-            placeholder="Cari model AI..."
-          />
-        </div>
+      <button type="button" className="nx-model-trigger" onClick={() => setOpen(true)}>
+        <span className="nx-model-trigger-info">
+          <span className="nx-model-dot" />
+          <span>
+            <strong>{selected?.name || selected?.id || "Pilih Model AI"}</strong>
+            <small>{selected ? "Model aktif" : "Belum ada model dipilih"}</small>
+          </span>
+        </span>
+        <span className="nx-model-trigger-action">
+          Ganti Model <ChevronDown size={17} />
+        </span>
+      </button>
 
-        <select value={sort} onChange={e => setSort(e.target.value)}>
-          <option value="recommended">Rekomendasi</option>
-          <option value="newest">Terbaru</option>
-          <option value="oldest">Terlama</option>
-        </select>
-      </div>
-
-      {loading && (
-        <div className="nx-loading">
-          <LoaderCircle className="nx-spin" />
-          Memuat model AI...
-        </div>
-      )}
-
-      {!loading && (
-        <div className="nx-model-list">
-          {visible.map((model, index) => {
-            const active = selectedModel === model.id;
-
-            return (
-              <button
-                type="button"
-                key={model.id}
-                className={`nx-model-card ${active ? "nx-model-active" : ""}`}
-                style={{ animationDelay: `${Math.min(index, 12) * 35}ms` }}
-                onClick={() => onSelect(model.id)}
-              >
-                <span className="nx-model-dot" />
-                <span className="nx-model-info">
-                  <strong>{model.name || model.id}</strong>
-                  <small>{model.id.replace(/^[^:]+:/, "")}</small>
-                  {model.description && (
-                    <span className="nx-model-description">
-                      {model.description}
-                    </span>
-                  )}
-                  {model.contextLength && (
-                    <small>
-                      Context {model.contextLength.toLocaleString("id-ID")} tokens
-                    </small>
-                  )}
-                </span>
-
-                {active ? (
-                  <span className="nx-active-label">
-                    <Check size={13} /> ACTIVE
-                  </span>
-                ) : (
-                  <span className="nx-select-label">SELECT</span>
-                )}
+      {open && (
+        <div className="nx-modal-backdrop" onMouseDown={event => {
+          if (event.target === event.currentTarget) setOpen(false);
+        }}>
+          <section className="nx-model-modal" role="dialog" aria-modal="true" aria-labelledby="nx-model-modal-title">
+            <header className="nx-modal-header">
+              <div>
+                <span className="nx-eyebrow">INTELLIGENCE CENTER</span>
+                <h2 id="nx-model-modal-title">Pilih Model AI</h2>
+                <p>{models.length} model tersedia untuk digunakan.</p>
+              </div>
+              <button type="button" className="nx-modal-close" onClick={() => setOpen(false)} aria-label="Tutup popup">
+                <X size={20} />
               </button>
-            );
-          })}
+            </header>
 
-          {visible.length === 0 && (
-            <div className="nx-empty">Model tidak ditemukan.</div>
-          )}
+            <div className="nx-model-tools">
+              <div className="nx-search">
+                <Search size={17} />
+                <input value={query} onChange={event => setQuery(event.target.value)} placeholder="Cari nama atau provider model..." />
+              </div>
+              <select value={sort} onChange={event => setSort(event.target.value)}>
+                <option value="recommended">Rekomendasi</option>
+                <option value="newest">Terbaru</option>
+                <option value="oldest">Terlama</option>
+              </select>
+            </div>
+
+            {loading && <div className="nx-loading"><LoaderCircle className="nx-spin" /> Memuat model AI...</div>}
+
+            {!loading && (
+              <div className="nx-model-list">
+                {visible.map((model, index) => {
+                  const active = selectedModel === model.id;
+                  return (
+                    <button
+                      type="button"
+                      key={model.id}
+                      className={`nx-model-card ${active ? "nx-model-active" : ""}`}
+                      style={{ animationDelay: `${Math.min(index, 12) * 25}ms` }}
+                      onClick={() => {
+                        onSelect(model.id);
+                        setOpen(false);
+                      }}
+                    >
+                      <span className="nx-model-dot" />
+                      <span className="nx-model-info">
+                        <strong>{model.name || model.id}</strong>
+                        <small>{model.id.replace(/^[^:]+:/, "")}</small>
+                        {model.description && <span className="nx-model-description">{model.description}</span>}
+                        {model.contextLength && <small>Context {model.contextLength.toLocaleString("id-ID")} tokens</small>}
+                      </span>
+                      {active ? <span className="nx-active-label"><Check size={13} /> ACTIVE</span> : <span className="nx-select-label">PILIH</span>}
+                    </button>
+                  );
+                })}
+                {visible.length === 0 && <div className="nx-empty">Model tidak ditemukan.</div>}
+              </div>
+            )}
+            <p className="nx-footnote">Pilih model untuk mengaktifkannya. Popup akan tertutup otomatis.</p>
+          </section>
         </div>
       )}
-
-      <p className="nx-footnote">
-        Rekomendasi diurutkan berdasarkan kapasitas konteks, bukan peringkat
-        kualitas mutlak.
-      </p>
     </section>
   );
 }
-
 type NewsItem = {
   title: string;
   link: string;
