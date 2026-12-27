@@ -192,7 +192,7 @@ export function NewsPanel() {
   }, []);
 
   return (
-    <section className="nx-feature nx-weather-panel">
+    <section className="nx-feature">
       <div className="nx-heading">
         <div>
           <span className="nx-eyebrow">INFORMATION CENTER</span>
@@ -397,7 +397,7 @@ export function WeatherPanel() {
   const daily = weather?.daily;
 
   return (
-    <section className="nx-feature">
+    <section className="nx-feature nx-weather-panel">
       <div className="nx-heading">
         <div>
           <span className="nx-eyebrow">LOCAL WEATHER</span>
