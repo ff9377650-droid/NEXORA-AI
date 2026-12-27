@@ -15,7 +15,7 @@ type AIModel = { id: string; model: string; provider: string; providerName: stri
 type ChatContentPart = { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } };
 type ChatMessage = { role: "user" | "assistant"; content: string | ChatContentPart[] };
 type ChatAttachment = { id: string; name: string; type: string; dataUrl?: string; text?: string; size: number };
-type ImageModel = { id: string; name: string; supported_parameters?: Record<string, { type?: string; values?: string[]; min?: number; max?: number }>; architecture?: { output_modalities?: string[] } };
+type ImageModel = { id: string; name: string; supportedParameters?: Record<string, { type?: string; values?: string[]; min?: number; max?: number }>; outputModalities?: string[] };
 type ChatSession = { id: string; title: string; messages: ChatMessage[]; modelId: string; updatedAt: number };
 
 const navigation = [
@@ -341,7 +341,7 @@ export default function HomePage() {
       const response = await fetch(apiBase + "/api/generate-image", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
-        body: JSON.stringify({ model: imageModel, prompt: imagePrompt.trim(), resolution: imageDialog === "hd" ? (imageModels.find(model => model.id === imageModel)?.supported_parameters?.resolution?.values?.includes("4K") ? "4K" : imageModels.find(model => model.id === imageModel)?.supported_parameters?.resolution?.values?.includes("2K") ? "2K" : "1K") : "1K" })
+        body: JSON.stringify({ model: imageModel, prompt: imagePrompt.trim(), resolution: imageDialog === "hd" ? (imageModels.find(model => model.id === imageModel)?.supportedParameters?.resolution?.values?.includes("4K") ? "4K" : imageModels.find(model => model.id === imageModel)?.supportedParameters?.resolution?.values?.includes("2K") ? "2K" : "1K") : "1K" })
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Pembuatan gambar gagal.");
