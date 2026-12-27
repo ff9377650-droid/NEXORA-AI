@@ -15,7 +15,7 @@ type AIModel = { id: string; model: string; provider: string; providerName: stri
 type ChatContentPart = { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } };
 type ChatMessage = { role: "user" | "assistant"; content: string | ChatContentPart[] };
 type ChatAttachment = { id: string; name: string; type: string; dataUrl?: string; text?: string; size: number };
-type ImageModel = { id: string; name: string; supportedParameters?: string[]; outputModalities?: string[] };
+type ImageModel = { id: string; name: string; supported_parameters?: Record<string, { type?: string; values?: string[]; min?: number; max?: number }>; architecture?: { output_modalities?: string[] } };
 type ChatSession = { id: string; title: string; messages: ChatMessage[]; modelId: string; updatedAt: number };
 
 const navigation = [
@@ -341,7 +341,7 @@ export default function HomePage() {
       const response = await fetch(apiBase + "/api/generate-image", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
-        body: JSON.stringify({ model: imageModel, prompt: imagePrompt.trim(), resolution: imageDialog === "hd" ? "2K" : "1K" })
+        body: JSON.stringify({ model: imageModel, prompt: imagePrompt.trim(), resolution: imageDialog === "hd" ? (imageModels.find(model => model.id === imageModel)?.supported_parameters?.resolution?.values?.includes("4K") ? "4K" : imageModels.find(model => model.id === imageModel)?.supported_parameters?.resolution?.values?.includes("2K") ? "2K" : "1K") : "1K" })
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Pembuatan gambar gagal.");
@@ -645,7 +645,7 @@ export default function HomePage() {
                       <select value={imageModel} onChange={event => setImageModel(event.target.value)} required>{imageModels.map(model => <option key={model.id} value={model.id}>{model.name} ({model.id})</option>)}</select>
                       <label className="image-tool-label">Deskripsi gambar</label>
                       <textarea value={imagePrompt} onChange={event => setImagePrompt(event.target.value)} placeholder="Jelaskan gambar yang ingin dibuat..." rows={4} maxLength={5000} required />
-                      {imageDialog === "hd" && <p className="image-tool-hint">NEXORA meminta resolusi 2K. Hasil aktual mengikuti dukungan model yang dipilih.</p>}
+                      {imageDialog === "hd" && <p className="image-tool-hint">Resolusi HD dipilih berdasarkan kemampuan model. Jika model mendukung 4K, 4K akan dipilih; jika tidak, 2K atau resolusi standar.</p>}
                       <button className="image-tool-submit" type="submit" disabled={imageBusy || !imageModel || !imagePrompt.trim()}>{imageBusy ? "Sedang membuat gambar..." : "Buat gambar"}</button>
                     </>}
                   </form>
