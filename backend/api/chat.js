@@ -112,10 +112,17 @@ module.exports = async function handler(req, res) {
       return res.status(400).json({ error: "Invalid model or messages" });
     }
 
-    const validMessages = messages.every(item =>
-      item && ["system", "user", "assistant"].includes(item.role) &&
-      typeof item.content === "string" && item.content.length <= 20000
-    );
+    const validMessages = messages.every(item => {
+      if (!item || !["system", "user", "assistant"].includes(item.role)) return false;
+      if (typeof item.content === "string") return item.content.length <= 20000;
+      if (!Array.isArray(item.content) || item.content.length > 8) return false;
+      return item.content.every(part => {
+        if (!part || typeof part !== "object") return false;
+        if (part.type === "text") return typeof part.text === "string" && part.text.length <= 30000;
+        if (part.type === "image_url") return typeof part.image_url?.url === "string" && part.image_url.url.startsWith("data:image/");
+        return false;
+      });
+    });
     if (!validMessages) {
       return res.status(400).json({ error: "Invalid message format" });
     }
