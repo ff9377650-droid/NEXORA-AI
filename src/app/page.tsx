@@ -522,8 +522,8 @@ export default function HomePage() {
             </div>
           )}
 
-          {true && (
-            <div className={`content-card noxa-content-shell ${section !== "Noxa Music" ? "noxa-panel-hidden" : ""}`}>
+          {section === "Noxa Music" && (
+            <div className="content-card noxa-content-shell">
               <NoxaMusicPanel />
             </div>
           )}
