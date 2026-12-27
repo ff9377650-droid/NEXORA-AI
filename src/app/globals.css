@@ -1576,3 +1576,63 @@ input:focus-visible {
   .chat-toolbar select { width:100%; }
   .local-message.assistant-message,.local-message.user-message { max-width:100%; }
 }
+
+/* NEXORA Library and authentication enhancements */
+.library-tabs {
+  display: flex;
+  gap: 10px;
+  margin: 22px 0;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border, #e5e7eb);
+}
+
+.library-tab {
+  border: 1px solid var(--border, #e5e7eb);
+  background: transparent;
+  color: inherit;
+  border-radius: 10px;
+  padding: 10px 20px;
+  font: inherit;
+  cursor: pointer;
+  transition: background .2s ease, color .2s ease, border-color .2s ease;
+}
+
+.library-tab.active {
+  background: #172b4d;
+  color: #fff;
+  border-color: #172b4d;
+}
+
+.primary-button:disabled {
+  opacity: .75;
+  cursor: wait;
+}
+
+.primary-button.auth-loading {
+  pointer-events: none;
+}
+
+.auth-spinner {
+  display: inline-block;
+  width: 17px;
+  height: 17px;
+  border: 2px solid rgba(255,255,255,.35);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: nexora-spin .7s linear infinite;
+}
+
+@keyframes nexora-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (max-width: 600px) {
+  .library-tabs {
+    gap: 8px;
+  }
+
+  .library-tab {
+    flex: 1;
+    padding: 10px 12px;
+  }
+}

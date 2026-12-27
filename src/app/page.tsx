@@ -7,6 +7,7 @@ import {
   Info, LogOut, Menu, X
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { ModelPanel, NewsPanel, WeatherPanel, type NexoraModel } from "@/components/nexora-features";
 
 type Section = "Dashboard" | "AI Workspace" | "Riwayat Chat" | "Library" | "Profil" | "Pengaturan" | "Developer";
 type AIModel = { id: string; model: string; provider: string; providerName: string; name: string; contextLength?: number | null; pricing?: unknown };
@@ -39,6 +40,8 @@ export default function HomePage() {
   const [sending, setSending] = useState(false);
   const [chats, setChats] = useState<string[]>([]);
   const [mobileMenu, setMobileMenu] = useState(false);
+  const [libraryTab, setLibraryTab] = useState<"news" | "weather">("news");
+  const [authSubmitting, setAuthSubmitting] = useState(false);
 
   useEffect(() => {
     const timer = setTimeout(() => setLoading(false), 1800);
@@ -121,7 +124,6 @@ export default function HomePage() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setNotice("Memproses autentikasi...");
 
     const data = new FormData(event.currentTarget);
     const enteredEmail = String(data.get("email") || "").trim();
@@ -132,13 +134,17 @@ export default function HomePage() {
       return;
     }
 
+    if (authSubmitting) return;
+    setAuthSubmitting(true);
+    setNotice("Memproses autentikasi...");
+
     try {
       if (mode === "register") {
         const { data: result, error } = await supabase.auth.signUp({
           email: enteredEmail,
           password: enteredPassword,
           options: {
-            emailRedirectTo: `${process.env.NEXT_PUBLIC_SITE_URL}/email-confirmed.html`,
+            emailRedirectTo: "https://nexora-ai-nu-three.vercel.app/",
             data: {
               full_name: enteredEmail.split("@")[0] || "NEXORA User"
             }
@@ -165,10 +171,9 @@ export default function HomePage() {
 
       setSection("Dashboard");
     } catch (error) {
-      const message = error instanceof Error
-        ? error.message
-        : "Terjadi kesalahan autentikasi.";
-      setNotice(message);
+      setNotice(error instanceof Error ? error.message : "Terjadi kesalahan autentikasi.");
+    } finally {
+      setAuthSubmitting(false);
     }
   }
 
@@ -313,10 +318,10 @@ export default function HomePage() {
                   </button>
                 </div>
 
-                <button type="submit" className="primary-button">
-                  <span>{mode === "login" ? "Enter Workspace" : "Create Account"}</span>
-                  <ArrowUpRight size={18} />
-                </button>
+                <button type="submit" className={`primary-button ${authSubmitting ? "auth-loading" : ""}`} disabled={authSubmitting}>
+                                                                       <span>{authSubmitting ? "Please wait..." : mode === "login" ? "Enter Workspace" : "Create Account"}</span>
+                                                                       {authSubmitting ? <span className="auth-spinner" /> : <ArrowUpRight size={18} />}
+                                                                     </button>
               </form>
 
               {notice && <p className="notice">{notice}</p>}
@@ -422,6 +427,8 @@ export default function HomePage() {
                 <button onClick={() => setSection("AI Workspace")}><MessageSquare /><span><strong>AI Workspace</strong><small>Open chat interface</small></span><ArrowUpRight /></button>
                 <button onClick={() => setSection("Riwayat Chat")}><Clock3 /><span><strong>Chat history</strong><small>View saved conversations</small></span><ArrowUpRight /></button>
                 <button onClick={() => setSection("Library")}><Library /><span><strong>My Library</strong><small>Manage local files</small></span><ArrowUpRight /></button>
+                                 <button onClick={() => { setSection("Library"); setLibraryTab("news"); }}><MessageSquare /><span><strong>News</strong><small>Latest information</small></span><ArrowUpRight /></button>
+                                 <button onClick={() => { setSection("Library"); setLibraryTab("weather"); }}><Activity /><span><strong>Weather</strong><small>Weather forecast</small></span><ArrowUpRight /></button>
               </div>
             </>
           )}
@@ -430,14 +437,15 @@ export default function HomePage() {
             <div className="content-card">
               <div className="page-heading"><div><span className="eyebrow">WORKSPACE</span><h1>AI Workspace</h1><p>Chat interface preview.</p></div></div>
               <div className="chat-preview">
-                <div className="chat-toolbar">
-                  <label htmlFor="ai-model-select">MODEL AI</label>
-                  <select id="ai-model-select" value={selectedModel} onChange={event => { setSelectedModel(event.target.value); localStorage.setItem("nexora-model", event.target.value); }} disabled={modelsLoading || models.length === 0}>
-                    {models.length === 0 && <option value="">Model belum tersedia</option>}
-                    {models.map(model => <option key={model.id} value={model.id}>[{model.providerName}] {model.name}</option>)}
-                  </select>
-                  <span>{modelsLoading ? "Memuat model..." : `${models.length} model tersedia`}</span>
-                </div>
+                <ModelPanel
+                               models={models as NexoraModel[]}
+                               loading={modelsLoading}
+                               selectedModel={selectedModel}
+                               onSelect={(modelId: string) => {
+                                 setSelectedModel(modelId);
+                                 localStorage.setItem("nexora-model", modelId);
+                               }}
+                             />
                 {chatMessages.length === 0 && <div className="chat-welcome"><div className="chat-mark">N</div><h2>Your workspace starts here.</h2><p>Pilih model AI dan mulai percakapan dengan NEXORA.</p></div>}
                 {chatMessages.map((item, i) => <div className={`local-message ${item.role === "assistant" ? "assistant-message" : "user-message"}`} key={i}><strong>{item.role === "assistant" ? "NEXORA AI" : "YOU"}</strong><p>{item.content}</p></div>)}
                 {notice && <p className="notice">{notice}</p>}
@@ -460,11 +468,29 @@ export default function HomePage() {
           )}
 
           {section === "Library" && (
-            <div className="content-card">
-              <div className="page-heading"><div><span className="eyebrow">PERSONAL STORAGE</span><h1>Library</h1><p>Your local resource area.</p></div></div>
-              <div className="empty-state"><Library size={32} /><h3>Your library is ready</h3><p>File management will be added in the next development stage.</p></div>
-            </div>
-          )}
+                             <div className="content-card">
+                               <div className="page-heading">
+                                 <div>
+                                   <span className="eyebrow">PERSONAL INFORMATION</span>
+                                   <h1>Library</h1>
+                                   <p>News and weather information in one place.</p>
+                                 </div>
+                               </div>
+
+                               <div className="library-tabs">
+                                 <button
+                                   className={libraryTab === "news" ? "library-tab active" : "library-tab"}
+                                   onClick={() => setLibraryTab("news")}
+                                 >News</button>
+                                 <button
+                                   className={libraryTab === "weather" ? "library-tab active" : "library-tab"}
+                                   onClick={() => setLibraryTab("weather")}
+                                 >Weather</button>
+                               </div>
+
+                               {libraryTab === "news" ? <NewsPanel /> : <WeatherPanel />}
+                             </div>
+                           )}
 
           {section === "Profil" && (
             <div className="content-card">
