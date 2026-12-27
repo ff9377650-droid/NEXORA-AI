@@ -14,7 +14,25 @@ type Track = {
   title: string;
   artist: string;
   url: string;
-  source: "local" | "online";
+  source: "local" | "online" | "jamendo";
+  image?: string | null;
+  license?: string | null;
+  downloadAllowed?: boolean;
+  downloadUrl?: string | null;
+};
+
+type JamendoTrack = {
+  id: string;
+  title: string;
+  artist: string;
+  album: string;
+  image: string | null;
+  audio: string;
+  duration: number;
+  license: string | null;
+  downloadAllowed: boolean;
+  downloadUrl: string | null;
+  source: string;
 };
 
 export function NoxaMusicPanel() {
@@ -25,6 +43,9 @@ export function NoxaMusicPanel() {
   const [current, setCurrent] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [query, setQuery] = useState("");
+  const [jamendoResults, setJamendoResults] = useState<JamendoTrack[]>([]);
+  const [jamendoLoading, setJamendoLoading] = useState(false);
+  const [jamendoError, setJamendoError] = useState("");
   const [onlineUrl, setOnlineUrl] = useState("");
   const [tab, setTab] = useState<"library" | "lyrics" | "ambient">("library");
   const [lyrics, setLyrics] = useState("");
@@ -158,6 +179,68 @@ export function NoxaMusicPanel() {
     }
   }
 
+  async function searchJamendo() {
+    const search = query.trim();
+
+    if (search.length < 2) {
+      setJamendoError("Masukkan minimal 2 karakter untuk mencari lagu.");
+      setJamendoResults([]);
+      return;
+    }
+
+    setJamendoLoading(true);
+    setJamendoError("");
+    setJamendoResults([]);
+
+    try {
+      const response = await fetch(
+        `https://nexora-backend-mocha.vercel.app/api/music?q=${encodeURIComponent(search)}`
+      );
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        throw new Error(data.error || "Pencarian musik gagal.");
+      }
+
+      setJamendoResults(data.tracks || []);
+
+      if (!data.tracks?.length) {
+        setJamendoError("Tidak ada lagu yang ditemukan.");
+      }
+    } catch (error) {
+      setJamendoError(
+        error instanceof Error ? error.message : "Layanan musik tidak tersedia."
+      );
+    } finally {
+      setJamendoLoading(false);
+    }
+  }
+
+  function playJamendoTrack(track: JamendoTrack) {
+    const id = `jamendo-${track.id}`;
+    const existingIndex = tracks.findIndex(item => item.id === id);
+
+    if (existingIndex >= 0) {
+      selectTrack(existingIndex);
+      return;
+    }
+
+    const newTrack: Track = {
+      id,
+      title: track.title,
+      artist: track.artist,
+      url: track.audio,
+      source: "jamendo",
+      image: track.image,
+      license: track.license,
+      downloadAllowed: track.downloadAllowed,
+      downloadUrl: track.downloadUrl
+    };
+
+    setTracks(previous => [...previous, newTrack]);
+    selectTrack(tracks.length);
+  }
+
   async function togglePlayback() {
     const audio = audioRef.current;
     if (!audio || !active) return;
@@ -194,7 +277,19 @@ export function NoxaMusicPanel() {
   }
 
   function downloadCurrent() {
-    if (!active || active.source !== "local") return;
+    if (!active) return;
+
+    if (active.source === "jamendo") {
+      if (!active.downloadAllowed || !active.downloadUrl) return;
+      const link = document.createElement("a");
+      link.href = active.downloadUrl;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.click();
+      return;
+    }
+
+    if (active.source !== "local") return;
     const link = document.createElement("a");
     link.href = active.url;
     link.download = `${active.title}.audio`;
@@ -304,8 +399,73 @@ export function NoxaMusicPanel() {
 
           <div className="noxa-search">
             <Search size={17} />
-            <input value={query} onChange={event => setQuery(event.target.value)} placeholder="Cari koleksi musik..." />
+            <input
+              value={query}
+              onChange={event => setQuery(event.target.value)}
+              onKeyDown={event => {
+                if (event.key === "Enter") void searchJamendo();
+              }}
+              placeholder="Cari koleksi musik..."
+            />
+            <button
+              type="button"
+              className="noxa-outline-button"
+              onClick={searchJamendo}
+              disabled={jamendoLoading}
+            >
+              {jamendoLoading ? "Mencari..." : "Cari Jamendo"}
+            </button>
           </div>
+
+          {jamendoError && (
+            <p className="noxa-helper">{jamendoError}</p>
+          )}
+
+          {jamendoResults.length > 0 && (
+            <div className="noxa-track-list">
+              <div className="noxa-section-heading">
+                <div>
+                  <h2>Hasil Jamendo</h2>
+                  <p>{jamendoResults.length} lagu ditemukan</p>
+                </div>
+              </div>
+
+              {jamendoResults.map(track => (
+                <div className="noxa-track-row" key={track.id}>
+                  <button
+                    className="noxa-track-select"
+                    onClick={() => playJamendoTrack(track)}
+                  >
+                    {track.image ? (
+                      <img
+                        src={track.image}
+                        alt=""
+                        width="42"
+                        height="42"
+                        style={{ objectFit: "cover", borderRadius: 8 }}
+                      />
+                    ) : (
+                      <span className="noxa-track-icon">
+                        <Music2 size={19} />
+                      </span>
+                    )}
+                    <span className="noxa-track-name">
+                      <strong>{track.title}</strong>
+                      <small>{track.artist} · Jamendo</small>
+                    </span>
+                  </button>
+                  <button
+                    className="noxa-track-delete"
+                    onClick={() => playJamendoTrack(track)}
+                    title="Putar lagu"
+                    aria-label={`Putar ${track.title}`}
+                  >
+                    <Play size={17} />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
 
           <div className="noxa-track-list">
             {tracks.filter(track => track.title.toLowerCase().includes(query.toLowerCase())).length === 0 ? (
@@ -381,7 +541,7 @@ export function NoxaMusicPanel() {
             <button onClick={previousTrack}><SkipBack /></button>
             <button onClick={togglePlayback}>{playing ? <Pause /> : <Play />}</button>
             <button onClick={nextTrack}><SkipForward /></button>
-            <button onClick={downloadCurrent} disabled={active.source !== "local"} title="Download local file">
+            <button onClick={downloadCurrent} disabled={active.source === "online" || (active.source === "jamendo" && (!active.downloadAllowed || !active.downloadUrl))} title="Download audio yang diizinkan">
               <Download />
             </button>
             <Heart />
