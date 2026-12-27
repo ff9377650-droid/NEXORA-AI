@@ -17,11 +17,18 @@ const PROVIDERS = {
 };
 
 function cors(req, res) {
-  const origins = (process.env.NEXORA_ALLOWED_ORIGINS ||
-    "https://localhost,capacitor://localhost,http://localhost:3000")
-    .split(",").map(value => value.trim());
+  // Permit the known NEXORA production frontend plus explicitly configured origins.
+  const defaults = [
+    "https://nexora-ai-nu-three.vercel.app",
+    "https://localhost",
+    "capacitor://localhost",
+    "http://localhost:3000"
+  ];
+  const configured = (process.env.NEXORA_ALLOWED_ORIGINS || "")
+    .split(",").map(value => value.trim()).filter(Boolean);
+  const origins = new Set([...defaults, ...configured]);
   const origin = req.headers.origin;
-  if (origin && !origins.includes(origin)) return false;
+  if (origin && !origins.has(origin)) return false;
   if (origin) {
     res.setHeader("Access-Control-Allow-Origin", origin);
     res.setHeader("Vary", "Origin");
