@@ -511,27 +511,28 @@ export function NoxaMusicPanel() {
               value={query}
               onChange={event => setQuery(event.target.value)}
               onKeyDown={event => {
-                if (event.key === "Enter") void searchJamendo();
+                if (event.key === "Enter") void searchYouTube();
               }}
               placeholder="Cari lagu, artis, atau playlist..."
             />
             <button
               type="button"
               className="noxa-outline-button"
-              onClick={searchJamendo}
-              disabled={jamendoLoading}
+              onClick={searchYouTube}
+              disabled={youtubeLoading}
             >
-              {jamendoLoading ? "Mencari..." : "Cari Jamendo"}
+              <Youtube size={15} /> {youtubeLoading ? "Mencari..." : "Cari YouTube"}
             </button>
           </div>
 
           {youtubeError && <p className="noxa-helper">{youtubeError}</p>}
+          {youtubeLoading && <p className="noxa-helper">Sedang mencari lagu di YouTube...</p>}
 
           {youtubeResults.length > 0 && (
             <div className="noxa-track-list noxa-youtube-results">
               <div className="noxa-section-heading">
                 <div>
-                  <h2>Hasil YouTube</h2>
+                  <h2>Hasil Pencarian</h2>
                   <p>{youtubeResults.length} video ditemukan</p>
                 </div>
               </div>
