@@ -73,6 +73,35 @@ export function NoxaMusicPanel() {
 
   const active = tracks[current];
   useEffect(() => {
+    if (typeof navigator === "undefined" || !("mediaSession" in navigator)) return;
+    const session = navigator.mediaSession;
+    if (active && typeof window !== "undefined" && "MediaMetadata" in window) {
+      session.metadata = new MediaMetadata({
+        title: active.title,
+        artist: active.artist,
+        album: "Noxa Music",
+        artwork: active.image ? [{ src: active.image, sizes: "512x512", type: "image/jpeg" }] : []
+      });
+    }
+    session.playbackState = playing ? "playing" : "paused";
+    const setHandler = (action: MediaSessionAction, handler: MediaSessionActionHandler | null) => {
+      try { session.setActionHandler(action, handler); } catch { /* Browser does not support this action. */ }
+    };
+    setHandler("play", () => { void audioRef.current?.play().then(() => setPlaying(true)).catch(() => setPlaying(false)); });
+    setHandler("pause", () => { audioRef.current?.pause(); setPlaying(false); });
+    setHandler("previoustrack", () => previousTrack());
+    setHandler("nexttrack", () => nextTrack());
+    setHandler("stop", () => { audioRef.current?.pause(); if (audioRef.current) audioRef.current.currentTime = 0; setPlaying(false); });
+    return () => {
+      setHandler("play", null);
+      setHandler("pause", null);
+      setHandler("previoustrack", null);
+      setHandler("nexttrack", null);
+      setHandler("stop", null);
+    };
+  }, [active, current, playing, tracks]);
+
+  useEffect(() => {
     try {
       setLyrics(localStorage.getItem("noxa-lyrics") || "");
       setChords(localStorage.getItem("noxa-chords") || "");
@@ -380,6 +409,7 @@ export function NoxaMusicPanel() {
         ref={audioRef}
         src={active?.url}
         preload="metadata"
+        playsInline
         onEnded={nextTrack}
         onPause={() => setPlaying(false)}
         onPlay={() => setPlaying(true)}
