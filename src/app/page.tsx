@@ -2,15 +2,15 @@
 
 import { useEffect, useRef, useState, type FormEvent, type ChangeEvent } from "react";
 import {
-  Activity, ArrowUpRight, Clock3, Cpu, Disc3, Home, Library,
-  MessageSquare, Plus, Search, Settings, ShieldCheck, User,
+  Activity, ArrowUpRight, ArrowLeft, Clock3, Cpu, CreditCard, Disc3, Home, Library,
+  MessageSquare, Plus, Search, Settings, ShieldCheck, User, Wallet,
   Info, LogOut, Menu, X, Paperclip, ImagePlus, FileText, Globe, SearchCheck, Plug, Sparkles
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { NoxaMusicPanel } from "@/components/noxa-music";
 import { ModelPanel, NewsPanel, WeatherPanel, type NexoraModel } from "@/components/nexora-features";
 
-type Section = "Noxa Music" | "Dashboard" | "AI Workspace" | "Riwayat Chat" | "Library" | "Profil" | "Pengaturan" | "Developer";
+type Section = "Noxa Music" | "Dashboard" | "AI Workspace" | "Riwayat Chat" | "Library" | "Profil" | "Pengaturan" | "Developer" | "Saldo Token" | "Top Up" | "Pembayaran";
 type AIModel = { id: string; model: string; provider: string; providerName: string; name: string; contextLength?: number | null; pricing?: unknown };
 type ChatContentPart = { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } };
 type ChatMessage = { role: "user" | "assistant"; content: string | ChatContentPart[] };
@@ -18,7 +18,7 @@ type ChatAttachment = { id: string; name: string; type: string; dataUrl?: string
 type ImageModel = { id: string; name: string; supportedParameters?: Record<string, { type?: string; values?: string[]; min?: number; max?: number }>; outputModalities?: string[] };
 type ChatSession = { id: string; title: string; messages: ChatMessage[]; modelId: string; updatedAt: number };
 
-const navigation = [
+const tokenPackages = [\n  { id: "p25000", price: 25000, tokens: 6000000 },\n  { id: "p50000", price: 50000, tokens: 30000000 },\n  { id: "p60000", price: 60000, tokens: 40000000 },\n  { id: "p70000", price: 70000, tokens: 50000000 },\n  { id: "p80000", price: 80000, tokens: 60000000 },\n  { id: "p100000", price: 100000, tokens: 80000000 }\n] as const;\n\nconst formatRupiah = (value: number) => new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(value);\nconst formatTokens = (value: number) => new Intl.NumberFormat("id-ID").format(value);\n\nconst navigation = [
   { name: "Dashboard", icon: Home },
   { name: "Noxa Music", icon: Disc3 },
   { name: "AI Workspace", icon: MessageSquare },
@@ -60,7 +60,7 @@ export default function HomePage() {
   const [libraryTab, setLibraryTab] = useState<"news" | "weather">("news");
   const [authSubmitting, setAuthSubmitting] = useState(false);
   const [profileImage, setProfileImage] = useState("");
-  const [preferredLanguage, setPreferredLanguage] = useState("id");
+  const [preferredLanguage, setPreferredLanguage] = useState("id");\n  const [tokenBalance] = useState(0);\n  const [selectedPackageId, setSelectedPackageId] = useState<string>("p25000");\n  const [topupOrderId, setTopupOrderId] = useState("");
   const isId = preferredLanguage === "id";
   const tr = (id: string, en: string) => isId ? id : en;
 
@@ -729,7 +729,7 @@ export default function HomePage() {
           {section === "Profil" && (
             <div className="content-card">
               <div className="page-heading"><div><span className="eyebrow">{tr("AKUN", "ACCOUNT")}</span><h1>{tr("Profil", "Profile")}</h1><p>{tr("Informasi akun lokal Anda.", "Your local preview account information.")}</p></div></div>
-              <div className="profile-panel">
+              <div className="profile-panel">\n                <button type="button" className="token-profile-card" onClick={() => setSection("Saldo Token")}><span className="token-profile-icon"><Wallet size={22} /></span><span className="token-profile-copy"><small>SALDO TOKEN</small><strong>{formatTokens(tokenBalance)} TOKEN</strong><em>Lihat saldo dan top up</em></span><ArrowUpRight size={20} /></button>
                 <div className="profile-avatar">
                   {profileImage ? <img src={profileImage} alt="Foto profil" /> : name.charAt(0).toUpperCase()}
                 </div>
@@ -741,6 +741,37 @@ export default function HomePage() {
                 </label>
                 <span className="profile-tag">NEXORA ACCOUNT</span>
               </div>
+            </div>
+          )}
+
+          {section === "Saldo Token" && (
+            <div className="content-card token-page">
+              <div className="page-heading"><div><span className="eyebrow">NEXORA WALLET</span><h1>Saldo Token</h1><p>Kelola saldo token dan pantau transaksi top up Anda.</p></div></div>
+              <div className="token-balance-card"><span>SALDO TERSEDIA</span><strong>{formatTokens(tokenBalance)}</strong><small>Token</small><button onClick={() => setSection("Top Up")}><Plus size={17} /> Top Up Token</button></div>
+              <div className="token-info-note"><strong>Informasi saldo</strong><p>Saldo saat ini ditampilkan sebagai 0 token. Pengisian saldo baru akan aktif setelah sistem pembayaran dan verifikasi transaksi dihubungkan.</p></div>
+              <button className="token-back-button" onClick={() => setSection("Profil")}><ArrowLeft size={16} /> Kembali ke Profil</button>
+            </div>
+          )}
+
+          {section === "Top Up" && (
+            <div className="content-card token-page">
+              <div className="page-heading"><div><span className="eyebrow">NEXORA WALLET</span><h1>Top Up Token</h1><p>Pilih paket token yang sesuai dengan kebutuhan Anda.</p></div></div>
+              <div className="token-package-grid">
+                {tokenPackages.map(item => <button type="button" key={item.id} className={selectedPackageId === item.id ? "token-package selected" : "token-package"} onClick={() => setSelectedPackageId(item.id)}><span>{formatRupiah(item.price)}</span><strong>{formatTokens(item.tokens)}</strong><small>Token</small>{selectedPackageId === item.id && <em>Dipilih</em>}</button>)}
+              </div>
+              <div className="token-order-summary"><span>Paket dipilih</span><strong>{formatRupiah(tokenPackages.find(item => item.id === selectedPackageId)?.price || 25000)}</strong><span>Token diterima</span><strong>{formatTokens(tokenPackages.find(item => item.id === selectedPackageId)?.tokens || 6000000)} token</strong></div>
+              <button className="token-primary-button" onClick={() => { const id = "NX-" + Date.now().toString(36).toUpperCase(); setTopupOrderId(id); setSection("Pembayaran"); }}><CreditCard size={18} /> Lanjut ke Pembayaran</button>
+              <button className="token-back-button" onClick={() => setSection("Saldo Token")}><ArrowLeft size={16} /> Kembali ke Saldo</button>
+            </div>
+          )}
+
+          {section === "Pembayaran" && (
+            <div className="content-card token-page">
+              <div className="page-heading"><div><span className="eyebrow">NEXORA CHECKOUT</span><h1>Pembayaran QRIS</h1><p>Selesaikan pembayaran untuk pesanan top up token Anda.</p></div></div>
+              <div className="qris-placeholder"><CreditCard size={34} /><strong>QRIS belum tersedia</strong><p>Tempat gambar QRIS sudah disiapkan. Gambar QRIS akan ditambahkan setelah data pembayaran resmi tersedia.</p></div>
+              <div className="token-order-summary"><span>Nomor pesanan</span><strong>{topupOrderId || "Belum dibuat"}</strong><span>Nominal pembayaran</span><strong>{formatRupiah(tokenPackages.find(item => item.id === selectedPackageId)?.price || 25000)}</strong><span>Token pesanan</span><strong>{formatTokens(tokenPackages.find(item => item.id === selectedPackageId)?.tokens || 6000000)} token</strong></div>
+              <div className="token-info-note"><strong>Status: Menunggu konfigurasi pembayaran</strong><p>Belum ada QRIS aktif dan saldo tidak akan bertambah hanya dengan membuka halaman ini. Token baru diberikan setelah pembayaran terverifikasi oleh sistem.</p></div>
+              <button className="token-back-button" onClick={() => setSection("Top Up")}><ArrowLeft size={16} /> Kembali ke Paket</button>
             </div>
           )}
 
