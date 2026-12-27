@@ -103,7 +103,7 @@ export default function HomePage() {
     const savedModel = localStorage.getItem("nexora-model");
     if (savedModel) setSelectedModel(savedModel);
 
-    const apiBase = (process.env.NEXT_PUBLIC_NEXORA_API_URL || "").replace(/\/$/, "");
+    const apiBase = (process.env.NEXT_PUBLIC_NEXORA_API_URL || "https://nexora-backend-mocha.vercel.app").replace(/\/$/, "");
     if (apiBase) {
       setModelsLoading(true);
       fetch(`${apiBase}/api/models`)
