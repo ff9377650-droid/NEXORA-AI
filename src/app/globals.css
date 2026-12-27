@@ -2499,3 +2499,154 @@ input:focus-visible {
  .noxa-page .noxa-search input {min-width:calc(100% - 40px)}
  .noxa-page .noxa-search .noxa-outline-button {margin-left:auto}
 }
+
+
+/* NOXA MUSIC MOTION SYSTEM */
+.noxa-page .noxa-header,
+.noxa-page .noxa-app-nav,
+.noxa-page .noxa-home-layout > *,
+.noxa-page .noxa-content-card {
+  animation: noxa-enter .65s cubic-bezier(.2,.7,.2,1) both;
+}
+.noxa-page .noxa-app-nav { animation-delay: 70ms; }
+.noxa-page .noxa-home-layout > *:nth-child(2) { animation-delay: 100ms; }
+.noxa-page .noxa-home-layout > *:nth-child(3) { animation-delay: 170ms; }
+.noxa-page .noxa-home-layout > *:nth-child(4) { animation-delay: 240ms; }
+@keyframes noxa-enter {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.noxa-page .noxa-home-hero {
+  isolation: isolate;
+  background: linear-gradient(115deg,#e8e8e4,#f5f3ef 54%,#dfe5e4);
+  background-size: 180% 180%;
+  animation: noxa-enter .65s both, noxa-gradient 12s ease-in-out infinite alternate;
+}
+@keyframes noxa-gradient {
+  from { background-position: 0% 50%; }
+  to { background-position: 100% 50%; }
+}
+.noxa-page .noxa-home-hero::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  width: 230px;
+  height: 230px;
+  right: -55px;
+  top: -85px;
+  border: 1px solid #ffffffa8;
+  border-radius: 50%;
+  box-shadow: 0 0 0 22px #ffffff36, 0 0 0 48px #ffffff24;
+  animation: noxa-orbit 18s linear infinite;
+}
+@keyframes noxa-orbit { to { transform: rotate(360deg); } }
+.noxa-hero-visual {
+  position: absolute;
+  right: 9%;
+  top: 28%;
+  height: 100px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  opacity: .62;
+  pointer-events: none;
+}
+.noxa-hero-visual i {
+  display: block;
+  width: 5px;
+  height: 22px;
+  border-radius: 9px;
+  background: linear-gradient(180deg,#777d80,#b7b9b5);
+  transform-origin: center;
+  animation: noxa-equalizer 1.05s ease-in-out infinite alternate;
+}
+.noxa-hero-visual i:nth-child(3n) { height: 56px; }
+.noxa-hero-visual i:nth-child(3n + 1) { height: 38px; }
+@keyframes noxa-equalizer {
+  from { transform: scaleY(.35); opacity: .55; }
+  to { transform: scaleY(1.25); opacity: 1; }
+}
+.noxa-page .noxa-mood-card {
+  overflow: hidden;
+  transition: transform .28s ease, box-shadow .28s ease, border-color .28s ease;
+}
+.noxa-page .noxa-mood-card::after {
+  content: "";
+  position: absolute;
+  inset: -80% auto -80% -35%;
+  width: 35%;
+  transform: rotate(22deg) translateX(-220%);
+  background: linear-gradient(90deg,transparent,#ffffff70,transparent);
+  transition: transform .7s ease;
+  pointer-events: none;
+}
+.noxa-page .noxa-mood-card:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 14px 28px #20242b12;
+  border-color: #d3d5d6;
+}
+.noxa-page .noxa-mood-card:hover::after { transform: rotate(22deg) translateX(650%); }
+.noxa-page .noxa-track-row {
+  transition: background .2s ease, padding .2s ease, transform .2s ease;
+}
+.noxa-page .noxa-track-row:hover {
+  padding-left: 8px;
+  padding-right: 8px;
+  background: #f8f8f7;
+  transform: translateX(2px);
+}
+.noxa-page .noxa-track-select img,
+.noxa-page .noxa-track-icon {
+  transition: transform .25s ease, border-radius .25s ease, background .25s ease;
+}
+.noxa-page .noxa-track-row:hover .noxa-track-select img,
+.noxa-page .noxa-track-row:hover .noxa-track-icon {
+  transform: scale(1.06);
+  border-radius: 13px;
+}
+.noxa-page .noxa-search:focus-within,
+.noxa-page .noxa-home-search:focus-within {
+  border-color: #aeb2b7;
+  box-shadow: 0 0 0 4px #2023290b;
+  transition: border-color .2s ease, box-shadow .2s ease;
+}
+.noxa-page .noxa-island {
+  animation: noxa-island-in .45s cubic-bezier(.2,.8,.2,1) both;
+  transition: box-shadow .25s ease, border-color .25s ease;
+}
+.noxa-page .noxa-island:hover {
+  border-color: #c4c7ca;
+  box-shadow: 0 14px 42px #1018282a;
+}
+@keyframes noxa-island-in {
+  from { opacity: 0; transform: translate(-50%,18px) scale(.97); }
+  to { opacity: 1; transform: translate(-50%,0) scale(1); }
+}
+.noxa-page .noxa-island-art {
+  animation: noxa-art-pulse 2.8s ease-in-out infinite;
+}
+@keyframes noxa-art-pulse {
+  0%,100% { box-shadow: 0 0 0 0 #b8bdc433; }
+  50% { box-shadow: 0 0 0 7px #b8bdc400; }
+}
+.noxa-page .noxa-youtube-player-card {
+  animation: noxa-player-in .5s ease both;
+}
+@keyframes noxa-player-in {
+  from { opacity: 0; transform: translateY(12px) scale(.99); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.noxa-page button:active { transform: scale(.98); }
+@media (max-width: 600px) {
+  .noxa-hero-visual { right: 7%; top: 32%; transform: scale(.75); transform-origin: right center; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .noxa-page *,
+  .noxa-page *::before,
+  .noxa-page *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: .01ms !important;
+  }
+}
