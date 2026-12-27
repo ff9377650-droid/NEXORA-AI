@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   AudioLines, Music2, Play, Pause, SkipBack, SkipForward,
   ListMusic, Search, Download, Heart, Upload, Volume2,
-  Headphones, Waves, ChevronDown, Trash2
+  Headphones, Waves, ChevronDown, Trash2, Square, Youtube
 } from "lucide-react";
 
 type Track = {
@@ -19,6 +19,17 @@ type Track = {
   license?: string | null;
   downloadAllowed?: boolean;
   downloadUrl?: string | null;
+};
+
+type YouTubeVideo = {
+  id: string;
+  videoId: string;
+  title: string;
+  artist: string;
+  description: string;
+  image: string | null;
+  url: string;
+  source: "YouTube";
 };
 
 type JamendoTrack = {
@@ -38,6 +49,7 @@ type JamendoTrack = {
 export function NoxaMusicPanel() {
   const audioRef = useRef<HTMLAudioElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const youtubeFrameRef = useRef<HTMLIFrameElement>(null);
 
   const [tracks, setTracks] = useState<Track[]>([]);
   const [current, setCurrent] = useState(0);
@@ -46,6 +58,11 @@ export function NoxaMusicPanel() {
   const [jamendoResults, setJamendoResults] = useState<JamendoTrack[]>([]);
   const [jamendoLoading, setJamendoLoading] = useState(false);
   const [jamendoError, setJamendoError] = useState("");
+  const [youtubeResults, setYoutubeResults] = useState<YouTubeVideo[]>([]);
+  const [youtubeLoading, setYoutubeLoading] = useState(false);
+  const [youtubeError, setYoutubeError] = useState("");
+  const [selectedYoutube, setSelectedYoutube] = useState<YouTubeVideo | null>(null);
+  const [youtubePlaying, setYoutubePlaying] = useState(false);
   const [onlineUrl, setOnlineUrl] = useState("");
   const [tab, setTab] = useState<"library" | "lyrics" | "ambient">("library");
   const [lyrics, setLyrics] = useState("");
@@ -179,6 +196,65 @@ export function NoxaMusicPanel() {
     }
   }
 
+  async function searchYouTube() {
+    const search = query.trim();
+
+    if (search.length < 2) {
+      setYoutubeError("Masukkan minimal 2 karakter untuk mencari video.");
+      setYoutubeResults([]);
+      return;
+    }
+
+    setYoutubeLoading(true);
+    setYoutubeError("");
+    setYoutubeResults([]);
+
+    try {
+      const response = await fetch(
+        `https://nexora-backend-mocha.vercel.app/api/youtube?q=${encodeURIComponent(search)}&limit=15`
+      );
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        throw new Error(data.error || "Pencarian YouTube gagal.");
+      }
+
+      setYoutubeResults(data.videos || []);
+      if (!data.videos?.length) setYoutubeError("Tidak ada video yang ditemukan.");
+    } catch (error) {
+      setYoutubeError(
+        error instanceof Error ? error.message : "Layanan YouTube tidak tersedia."
+      );
+    } finally {
+      setYoutubeLoading(false);
+    }
+  }
+
+  function sendYouTubeCommand(func: "playVideo" | "pauseVideo" | "stopVideo") {
+    youtubeFrameRef.current?.contentWindow?.postMessage(
+      JSON.stringify({ event: "command", func, args: [] }),
+      "https://www.youtube-nocookie.com"
+    );
+  }
+
+  function playYouTubeVideo(video: YouTubeVideo) {
+    audioRef.current?.pause();
+    setPlaying(false);
+    setSelectedYoutube(video);
+    setYoutubePlaying(true);
+  }
+
+  function toggleYouTubePlayback() {
+    if (!selectedYoutube) return;
+    sendYouTubeCommand(youtubePlaying ? "pauseVideo" : "playVideo");
+    setYoutubePlaying(!youtubePlaying);
+  }
+
+  function stopYouTubePlayback() {
+    sendYouTubeCommand("stopVideo");
+    setYoutubePlaying(false);
+  }
+
   async function searchJamendo() {
     const search = query.trim();
 
@@ -217,6 +293,8 @@ export function NoxaMusicPanel() {
   }
 
   function playJamendoTrack(track: JamendoTrack) {
+    if (selectedYoutube) stopYouTubePlayback();
+    setSelectedYoutube(null);
     const id = `jamendo-${track.id}`;
     const existingIndex = tracks.findIndex(item => item.id === id);
 
@@ -317,6 +395,36 @@ export function NoxaMusicPanel() {
         <div className="noxa-brand-mark"><AudioLines size={27} /></div>
       </header>
 
+      {selectedYoutube && (
+        <div className="noxa-youtube-player-card">
+          <div className="noxa-youtube-frame">
+            <iframe
+              ref={youtubeFrameRef}
+              key={selectedYoutube.videoId}
+              src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(selectedYoutube.videoId)}?autoplay=1&controls=1&playsinline=1&enablejsapi=1&origin=${typeof window !== "undefined" ? window.location.origin : ""}`}
+              title={selectedYoutube.title}
+              allow="autoplay; encrypted-media; picture-in-picture"
+              allowFullScreen
+            />
+          </div>
+          <div className="noxa-youtube-now-playing">
+            <div className="noxa-youtube-now-copy">
+              <span className="noxa-label"><Youtube size={13} /> NOW PLAYING · YOUTUBE</span>
+              <strong>{selectedYoutube.title}</strong>
+              <small>{selectedYoutube.artist}</small>
+            </div>
+            <div className="noxa-youtube-controls">
+              <button type="button" onClick={toggleYouTubePlayback} aria-label={youtubePlaying ? "Pause YouTube" : "Play YouTube"}>
+                {youtubePlaying ? <Pause size={19} /> : <Play size={19} />}
+              </button>
+              <button type="button" onClick={stopYouTubePlayback} aria-label="Stop YouTube">
+                <Square size={17} />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className="noxa-player-card">
         <div className="noxa-artwork">
           <AudioLines size={58} strokeWidth={1.2} />
@@ -405,7 +513,7 @@ export function NoxaMusicPanel() {
               onKeyDown={event => {
                 if (event.key === "Enter") void searchJamendo();
               }}
-              placeholder="Cari koleksi musik..."
+              placeholder="Cari lagu, artis, atau playlist..."
             />
             <button
               type="button"
@@ -416,6 +524,37 @@ export function NoxaMusicPanel() {
               {jamendoLoading ? "Mencari..." : "Cari Jamendo"}
             </button>
           </div>
+
+          {youtubeError && <p className="noxa-helper">{youtubeError}</p>}
+
+          {youtubeResults.length > 0 && (
+            <div className="noxa-track-list noxa-youtube-results">
+              <div className="noxa-section-heading">
+                <div>
+                  <h2>Hasil YouTube</h2>
+                  <p>{youtubeResults.length} video ditemukan</p>
+                </div>
+              </div>
+              {youtubeResults.map(video => (
+                <div className="noxa-track-row" key={video.videoId}>
+                  <button className="noxa-track-select" onClick={() => playYouTubeVideo(video)}>
+                    {video.image ? (
+                      <img src={video.image} alt="" width="64" height="48" style={{ objectFit: "cover", borderRadius: 8 }} />
+                    ) : (
+                      <span className="noxa-track-icon"><Youtube size={19} /></span>
+                    )}
+                    <span className="noxa-track-name">
+                      <strong>{video.title}</strong>
+                      <small>{video.artist} · YouTube</small>
+                    </span>
+                  </button>
+                  <button className="noxa-track-delete" onClick={() => playYouTubeVideo(video)} title="Putar di YouTube" aria-label={`Putar ${video.title}`}>
+                    <Play size={17} />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
 
           {jamendoError && (
             <p className="noxa-helper">{jamendoError}</p>
