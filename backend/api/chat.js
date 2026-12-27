@@ -136,7 +136,7 @@ module.exports = async function handler(req, res) {
       requestBody.tools = [{
         type: "openrouter:web_search",
         parameters: body.deep_research
-          ? { engine: "exa", max_uses: 5, max_total_results: 20, search_context_size: "high" }
+          ? { engine: "exa", mode: "deep", max_uses: 5, max_total_results: 20, search_context_size: "high" }
           : { engine: "exa", max_uses: 2, max_total_results: 8, search_context_size: "medium" }
       }];
       requestBody.max_tool_calls = body.deep_research ? 8 : 3;
