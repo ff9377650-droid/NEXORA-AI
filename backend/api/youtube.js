@@ -1,7 +1,7 @@
 function cors(req, res) {
   const allowed = (
     process.env.NEXORA_ALLOWED_ORIGINS ||
-    "https://localhost,capacitor://localhost,http://localhost:3000"
+    "https://nexora-ai-nu-three.vercel.app,https://localhost,capacitor://localhost,http://localhost:3000"
   ).split(",").map(value => value.trim());
 
   const origin = req.headers.origin;
