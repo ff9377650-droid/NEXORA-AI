@@ -15,6 +15,7 @@ type AIModel = { id: string; model: string; provider: string; providerName: stri
 type ChatContentPart = { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } };
 type ChatMessage = { role: "user" | "assistant"; content: string | ChatContentPart[] };
 type ChatAttachment = { id: string; name: string; type: string; dataUrl?: string; text?: string; size: number };
+type ImageModel = { id: string; name: string; supportedParameters?: string[]; outputModalities?: string[] };
 type ChatSession = { id: string; title: string; messages: ChatMessage[]; modelId: string; updatedAt: number };
 
 const navigation = [
@@ -39,6 +40,12 @@ export default function HomePage() {
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
   const [showComposerMenu, setShowComposerMenu] = useState(false);
+  const [imageDialog, setImageDialog] = useState<"generate" | "hd" | null>(null);
+  const [imagePrompt, setImagePrompt] = useState("");
+  const [imageModels, setImageModels] = useState<ImageModel[]>([]);
+  const [imageModelsLoading, setImageModelsLoading] = useState(false);
+  const [imageModel, setImageModel] = useState("");
+  const [imageBusy, setImageBusy] = useState(false);
   const [attachments, setAttachments] = useState<ChatAttachment[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [selectedModel, setSelectedModel] = useState("bangunweb:");
@@ -299,15 +306,59 @@ export default function HomePage() {
   const chooseComposerTool = (tool: string) => {
     setShowComposerMenu(false);
     if (tool === "upload") { fileInputRef.current?.click(); return; }
+    if (tool === "image" || tool === "hd") {
+      setImageDialog(tool === "image" ? "generate" : "hd");
+      setImagePrompt("");
+      if (imageModels.length === 0) {
+        setImageModelsLoading(true);
+        const apiBase = (process.env.NEXT_PUBLIC_NEXORA_API_URL || "https://nexora-backend-mocha.vercel.app").replace(/\\/$/, "");
+        fetch(apiBase + "/api/image-models")
+          .then(async response => { const data = await response.json(); if (!response.ok) throw new Error(data.error || "Katalog model gambar gagal dimuat."); return data; })
+          .then(data => { const available = Array.isArray(data.models) ? data.models : []; setImageModels(available); if (available[0]) setImageModel(available[0].id); })
+          .catch(error => setNotice(error instanceof Error ? error.message : "Model gambar tidak tersedia."))
+          .finally(() => setImageModelsLoading(false));
+      }
+      return;
+    }
     const messages: Record<string, string> = {
-      image: "Generate Image belum terhubung ke layanan pembuat gambar.",
-      hd: "HD Image memerlukan layanan image generation dan upscaling.",
-      plugin: "Plugin belum dikonfigurasi. Hubungkan layanan plugin terlebih dahulu.",
+      plugin: "Plugin akan dihubungkan melalui katalog integrasi NEXORA.",
       web: "Pencarian Web belum terhubung ke penyedia pencarian di backend.",
       research: "Riset Lebih Dalam memerlukan layanan pencarian web dan pipeline riset."
     };
     setNotice(messages[tool] || "Fitur belum tersedia.");
   };
+
+  async function generateChatImage(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!imagePrompt.trim() || !imageModel || imageBusy) return;
+    setImageBusy(true);
+    setNotice("");
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData.session?.access_token;
+      if (!token) throw new Error("Sesi login tidak ditemukan. Silakan login kembali.");
+      const apiBase = (process.env.NEXT_PUBLIC_NEXORA_API_URL || "https://nexora-backend-mocha.vercel.app").replace(/\\/$/, "");
+      const response = await fetch(apiBase + "/api/generate-image", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+        body: JSON.stringify({ model: imageModel, prompt: imagePrompt.trim(), resolution: imageDialog === "hd" ? "2K" : "1K" })
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Pembuatan gambar gagal.");
+      const item = result.data?.[0];
+      const imageUrl = item?.url || (item?.b64_json ? "data:image/png;base64," + item.b64_json : "");
+      if (!imageUrl) throw new Error("Provider tidak mengembalikan file gambar yang dapat ditampilkan.");
+      const completed: ChatMessage[] = [...chatMessages, { role: "user", content: imagePrompt.trim() }, { role: "assistant", content: [{ type: "image_url", image_url: { url: imageUrl } }] }];
+      setChatMessages(completed);
+      setImageDialog(null);
+      setImagePrompt("");
+      setNotice("Gambar berhasil dibuat menggunakan " + imageModel + ".");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Pembuatan gambar gagal.");
+    } finally {
+      setImageBusy(false);
+    }
+  }
 
   async function sendMessage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -586,6 +637,19 @@ export default function HomePage() {
                 {chatMessages.length === 0 && <div className="chat-welcome"><div className="chat-mark">N</div><h2>{tr("Ruang kerja Anda dimulai di sini.", "Your workspace starts here.")}</h2><p>{tr("Pilih model AI dan mulai percakapan dengan NEXORA.", "Choose an AI model and start a conversation with NEXORA.")}</p></div>}
                 {chatMessages.map((item, i) => <div className={`local-message ${item.role === "assistant" ? "assistant-message" : "user-message"}`} key={i}><strong>{item.role === "assistant" ? "NEXORA AI" : "YOU"}</strong>{typeof item.content === "string" ? <p>{item.content}</p> : item.content.map((part, index) => part.type === "text" ? <p key={index}>{part.text}</p> : <img className="chat-attachment-image" key={index} src={part.image_url.url} alt="Lampiran chat" />)}</div>)}
                 {notice && <p className="notice">{notice}</p>}
+                {imageDialog && <div className="image-tool-backdrop" role="presentation" onClick={() => !imageBusy && setImageDialog(null)}>
+                  <form className="image-tool-dialog" onSubmit={generateChatImage} onClick={event => event.stopPropagation()}>
+                    <div className="image-tool-heading"><div><span className="eyebrow">NEXORA IMAGE STUDIO</span><h2>{imageDialog === "hd" ? "HD Image" : "Generate Image"}</h2><p>Pilih model yang mendukung pembuatan gambar.</p></div><button type="button" onClick={() => setImageDialog(null)} disabled={imageBusy} aria-label="Tutup"><X size={18} /></button></div>
+                    {imageModelsLoading ? <p className="notice">Memuat katalog model gambar...</p> : imageModels.length === 0 ? <p className="notice">Belum ada model gambar OpenRouter yang tersedia. Periksa OPENROUTER_API_KEY dan katalog provider.</p> : <>
+                      <label className="image-tool-label">Model gambar</label>
+                      <select value={imageModel} onChange={event => setImageModel(event.target.value)} required>{imageModels.map(model => <option key={model.id} value={model.id}>{model.name} ({model.id})</option>)}</select>
+                      <label className="image-tool-label">Deskripsi gambar</label>
+                      <textarea value={imagePrompt} onChange={event => setImagePrompt(event.target.value)} placeholder="Jelaskan gambar yang ingin dibuat..." rows={4} maxLength={5000} required />
+                      {imageDialog === "hd" && <p className="image-tool-hint">NEXORA meminta resolusi 2K. Hasil aktual mengikuti dukungan model yang dipilih.</p>}
+                      <button className="image-tool-submit" type="submit" disabled={imageBusy || !imageModel || !imagePrompt.trim()}>{imageBusy ? "Sedang membuat gambar..." : "Buat gambar"}</button>
+                    </>}
+                  </form>
+                </div>}
                 {attachments.length > 0 && <div className="chat-attachment-list">{attachments.map(file => <div className="chat-attachment-chip" key={file.id}>{file.dataUrl ? <ImagePlus size={15} /> : <FileText size={15} />}<span>{file.name}</span><button type="button" aria-label="Hapus lampiran" onClick={() => setAttachments(items => items.filter(item => item.id !== file.id))}><X size={14} /></button></div>)}</div>}
                 <form className="chat-input chat-input-enhanced" onSubmit={sendMessage}>
                   <div className="chat-plus-wrap">
