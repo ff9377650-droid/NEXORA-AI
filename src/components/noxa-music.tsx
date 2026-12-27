@@ -438,6 +438,9 @@ export function NoxaMusicPanel() {
             <span className="noxa-label">YOUR SOUND. YOUR SPACE.</span>
             <h2>Find your<br/><span>next favorite.</span></h2>
             <p>Temukan musik dan putar langsung dari YouTube.</p>
+            <div className="noxa-hero-visual" aria-hidden="true">
+              {Array.from({ length: 9 }, (_, index) => <i key={index} style={{ animationDelay: (index * 90) + "ms" }} />)}
+            </div>
             <button onClick={() => setTab("search")}><Search size={17}/> Cari musik di YouTube</button>
           </section>
           <form className="noxa-home-search" onSubmit={event => { event.preventDefault(); setTab("search"); void searchYouTube(); }}>
