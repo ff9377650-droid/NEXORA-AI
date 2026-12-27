@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   AudioLines, Music2, Play, Pause, SkipBack, SkipForward,
   ListMusic, Search, Download, Heart, Upload, Volume2,
-  Headphones, Waves, ChevronDown, Trash2, Square, Youtube
+  Headphones, Waves, ChevronDown, Trash2, Square, Youtube, House, UserRound
 } from "lucide-react";
 
 type Track = {
@@ -64,7 +64,7 @@ export function NoxaMusicPanel() {
   const [selectedYoutube, setSelectedYoutube] = useState<YouTubeVideo | null>(null);
   const [youtubePlaying, setYoutubePlaying] = useState(false);
   const [onlineUrl, setOnlineUrl] = useState("");
-  const [tab, setTab] = useState<"library" | "lyrics" | "ambient">("library");
+  const [tab, setTab] = useState<"home" | "search" | "library" | "profile">("home");
   const [lyrics, setLyrics] = useState("");
   const [chords, setChords] = useState("");
   const [volume, setVolume] = useState(80);
@@ -464,206 +464,84 @@ export function NoxaMusicPanel() {
         </div>
       </div>
 
-      <div className="noxa-tabs">
-        <button className={tab === "library" ? "active" : ""} onClick={() => setTab("library")}>
-          <ListMusic size={17} /> Library
-        </button>
-        <button className={tab === "lyrics" ? "active" : ""} onClick={() => setTab("lyrics")}>
-          Lyrics & Chords
-        </button>
-        <button className={tab === "ambient" ? "active" : ""} onClick={() => setTab("ambient")}>
-          <Waves size={17} /> Ambient
-        </button>
-      </div>
+      <nav className="noxa-app-nav" aria-label="Noxa Music navigation">
+        <button className={tab === "home" ? "active" : ""} onClick={() => setTab("home")}><House size={18}/><span>Home</span></button>
+        <button className={tab === "search" ? "active" : ""} onClick={() => setTab("search")}><Search size={18}/><span>Search</span></button>
+        <button className={tab === "library" ? "active" : ""} onClick={() => setTab("library")}><ListMusic size={18}/><span>Library</span></button>
+        <button className={tab === "profile" ? "active" : ""} onClick={() => setTab("profile")}><UserRound size={18}/><span>Profile</span></button>
+      </nav>
+
+      {tab === "home" && (
+        <div className="noxa-home-layout">
+          <section className="noxa-home-hero">
+            <span className="noxa-label">YOUR SOUND. YOUR SPACE.</span>
+            <h2>Find your<br/><span>next favorite.</span></h2>
+            <p>Temukan musik dan putar langsung dari YouTube.</p>
+            <button onClick={() => setTab("search")}><Search size={17}/> Explore music</button>
+          </section>
+          <section className="noxa-home-section">
+            <div className="noxa-home-section-head"><div><span className="noxa-label">DISCOVER</span><h2>Made for your mood</h2></div><button onClick={() => setTab("search")}>Explore <span>→</span></button></div>
+            <div className="noxa-mood-grid">
+              {[
+                {name:"Chill moments",desc:"Easy listening",tone:"sand"},
+                {name:"Focus mode",desc:"Stay in the zone",tone:"stone"},
+                {name:"Good energy",desc:"Feel the rhythm",tone:"mist"}
+              ].map(item => <button key={item.name} className={`noxa-mood-card ${item.tone}`} onClick={() => {setQuery(item.name);setTab("search");}}><span>{item.desc}</span><strong>{item.name}</strong><i><Play size={17}/></i></button>)}
+            </div>
+          </section>
+          <section className="noxa-home-section">
+            <div className="noxa-home-section-head"><div><span className="noxa-label">YOUR COLLECTION</span><h2>Recently added</h2></div><button onClick={() => setTab("library")}>View all <span>→</span></button></div>
+            {tracks.length ? tracks.slice(-4).reverse().map(track => <div className="noxa-track-row" key={track.id}><button className="noxa-track-select" onClick={() => selectTrack(tracks.findIndex(item => item.id === track.id))}><span className="noxa-track-icon"><Music2 size={19}/></span><span className="noxa-track-name"><strong>{track.title}</strong><small>{track.artist}</small></span></button></div>) : <p className="noxa-home-muted">Musik yang kamu tambahkan akan muncul di sini.</p>}
+          </section>
+        </div>
+      )}
+
+      {tab === "search" && (
+        <div className="noxa-content-card noxa-search-page">
+          <div className="noxa-search-intro"><span className="noxa-label">SEARCH MUSIC</span><h2>What do you want to hear?</h2><p>Cari judul lagu, artis, atau nama kanal di YouTube.</p></div>
+          <div className="noxa-search">
+            <Search size={18}/>
+            <input value={query} onChange={event => setQuery(event.target.value)} onKeyDown={event => {if(event.key === "Enter") void searchYouTube();}} placeholder="Lagu atau nama artis..."/>
+            <button type="button" className="noxa-outline-button" onClick={searchYouTube} disabled={youtubeLoading}>{youtubeLoading ? "Searching..." : "Search"}</button>
+          </div>
+          {youtubeError && <p className="noxa-helper">{youtubeError}</p>}
+          {youtubeLoading && <p className="noxa-helper">Mencari video musik di YouTube...</p>}
+          {youtubeResults.length > 0 && <div className="noxa-track-list noxa-youtube-results">
+            <div className="noxa-section-heading"><div><h2>Search results</h2><p>{youtubeResults.length} hasil dari YouTube</p></div></div>
+            {youtubeResults.map(video => <div className="noxa-track-row" key={video.videoId}>
+              <button className="noxa-track-select" onClick={() => playYouTubeVideo(video)}>
+                {video.image ? <img src={video.image} alt="" width="88" height="58" style={{objectFit:"cover",borderRadius:9}}/> : <span className="noxa-track-icon"><Youtube size={19}/></span>}
+                <span className="noxa-track-name"><strong>{video.title}</strong><small>{video.artist} · YouTube</small></span>
+              </button>
+              <button className="noxa-track-delete" onClick={() => playYouTubeVideo(video)} aria-label={`Play ${video.title}`}><Play size={17}/></button>
+            </div>)}
+          </div>}
+          {!youtubeResults.length && !youtubeLoading && <div className="noxa-search-empty"><Search size={30}/><strong>Search your music</strong><span>Hasil pencarian YouTube akan tampil di sini.</span></div>}
+          {jamendoResults.length > 0 && <div className="noxa-track-list"><div className="noxa-section-heading"><div><h2>Jamendo · Alternative source</h2></div></div>{jamendoResults.map(track => <div className="noxa-track-row" key={track.id}><button className="noxa-track-select" onClick={() => playJamendoTrack(track)}><span className="noxa-track-icon"><Music2 size={19}/></span><span className="noxa-track-name"><strong>{track.title}</strong><small>{track.artist} · Jamendo</small></span></button></div>)}</div>}
+        </div>
+      )}
 
       {tab === "library" && (
         <div className="noxa-content-card">
-          <div className="noxa-section-heading">
-            <div><h2>Your Music</h2><p>Personal audio library</p></div>
-            <button className="noxa-outline-button" onClick={() => fileRef.current?.click()}>
-              <Upload size={16} /> Import Music
-            </button>
-            <input
-              ref={fileRef}
-              type="file"
-              accept="audio/*"
-              multiple
-              hidden
-              onChange={event => addFiles(event.target.files)}
-            />
-          </div>
-
-          <div className="noxa-online-input">
-            <input
-              value={onlineUrl}
-              onChange={event => setOnlineUrl(event.target.value)}
-              placeholder="URL audio langsung dari sumber resmi..."
-            />
-            <button onClick={addOnline}>Tambah</button>
-          </div>
-          <p className="noxa-helper">
-            Gunakan URL audio langsung yang diizinkan penyedia. URL halaman streaming biasa belum tentu dapat diputar.
-          </p>
-
-          <div className="noxa-search">
-            <Search size={17} />
-            <input
-              value={query}
-              onChange={event => setQuery(event.target.value)}
-              onKeyDown={event => {
-                if (event.key === "Enter") void searchYouTube();
-              }}
-              placeholder="Cari lagu, artis, atau playlist..."
-            />
-            <button
-              type="button"
-              className="noxa-outline-button"
-              onClick={searchYouTube}
-              disabled={youtubeLoading}
-            >
-              <Youtube size={15} /> {youtubeLoading ? "Mencari..." : "Cari YouTube"}
-            </button>
-          </div>
-
-          {youtubeError && <p className="noxa-helper">{youtubeError}</p>}
-          {youtubeLoading && <p className="noxa-helper">Sedang mencari lagu di YouTube...</p>}
-
-          {youtubeResults.length > 0 && (
-            <div className="noxa-track-list noxa-youtube-results">
-              <div className="noxa-section-heading">
-                <div>
-                  <h2>Hasil Pencarian</h2>
-                  <p>{youtubeResults.length} video ditemukan</p>
-                </div>
-              </div>
-              {youtubeResults.map(video => (
-                <div className="noxa-track-row" key={video.videoId}>
-                  <button className="noxa-track-select" onClick={() => playYouTubeVideo(video)}>
-                    {video.image ? (
-                      <img src={video.image} alt="" width="64" height="48" style={{ objectFit: "cover", borderRadius: 8 }} />
-                    ) : (
-                      <span className="noxa-track-icon"><Youtube size={19} /></span>
-                    )}
-                    <span className="noxa-track-name">
-                      <strong>{video.title}</strong>
-                      <small>{video.artist} · YouTube</small>
-                    </span>
-                  </button>
-                  <button className="noxa-track-delete" onClick={() => playYouTubeVideo(video)} title="Putar di YouTube" aria-label={`Putar ${video.title}`}>
-                    <Play size={17} />
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {jamendoError && (
-            <p className="noxa-helper">{jamendoError}</p>
-          )}
-
-          {jamendoResults.length > 0 && (
-            <div className="noxa-track-list">
-              <div className="noxa-section-heading">
-                <div>
-                  <h2>Hasil Jamendo</h2>
-                  <p>{jamendoResults.length} lagu ditemukan</p>
-                </div>
-              </div>
-
-              {jamendoResults.map(track => (
-                <div className="noxa-track-row" key={track.id}>
-                  <button
-                    className="noxa-track-select"
-                    onClick={() => playJamendoTrack(track)}
-                  >
-                    {track.image ? (
-                      <img
-                        src={track.image}
-                        alt=""
-                        width="42"
-                        height="42"
-                        style={{ objectFit: "cover", borderRadius: 8 }}
-                      />
-                    ) : (
-                      <span className="noxa-track-icon">
-                        <Music2 size={19} />
-                      </span>
-                    )}
-                    <span className="noxa-track-name">
-                      <strong>{track.title}</strong>
-                      <small>{track.artist} · Jamendo</small>
-                    </span>
-                  </button>
-                  <button
-                    className="noxa-track-delete"
-                    onClick={() => playJamendoTrack(track)}
-                    title="Putar lagu"
-                    aria-label={`Putar ${track.title}`}
-                  >
-                    <Play size={17} />
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-
+          <div className="noxa-section-heading"><div><span className="noxa-label">YOUR COLLECTION</span><h2>My Library</h2><p>Musik yang kamu simpan dan impor.</p></div><button className="noxa-outline-button" onClick={() => fileRef.current?.click()}><Upload size={16}/> Import Music</button><input ref={fileRef} type="file" accept="audio/*" multiple hidden onChange={event => addFiles(event.target.files)}/></div>
           <div className="noxa-track-list">
-            {tracks.filter(track => track.title.toLowerCase().includes(query.toLowerCase())).length === 0 ? (
-              <div className="noxa-empty">
-                <Music2 size={32} />
-                <strong>Library masih kosong</strong>
-                <span>Impor file audio untuk mulai mendengarkan musik.</span>
-              </div>
-            ) : tracks.filter(track => track.title.toLowerCase().includes(query.toLowerCase())).map(track => {
-              const index = tracks.findIndex(item => item.id === track.id);
-              return (
-                <div className={`noxa-track-row ${current === index ? "selected" : ""}`} key={track.id}>
-                  <button className="noxa-track-select" onClick={() => selectTrack(index)}>
-                    <span className="noxa-track-icon"><Music2 size={19} /></span>
-                    <span className="noxa-track-name"><strong>{track.title}</strong><small>{track.artist} · {track.source === "local" ? "Local" : "Online"}</small></span>
-                  </button>
-                  {current === index && playing && <AudioLines size={18} />}
-                  {track.source === "local" && (
-                    <button className="noxa-track-delete" onClick={() => deleteTrack(index)} title="Hapus lagu" aria-label="Hapus lagu">
-                      <Trash2 size={16} />
-                    </button>
-                  )}
-                </div>
-              );
-            })}
+            {tracks.length === 0 ? <div className="noxa-empty"><Music2 size={32}/><strong>Library masih kosong</strong><span>Impor file audio dari perangkat untuk mulai mendengarkan.</span></div> : tracks.map((track,index) => <div className={`noxa-track-row ${current===index?"selected":""}`} key={track.id}><button className="noxa-track-select" onClick={() => selectTrack(index)}><span className="noxa-track-icon"><Music2 size={19}/></span><span className="noxa-track-name"><strong>{track.title}</strong><small>{track.artist} · {track.source}</small></span></button>{current===index && playing && <AudioLines size={18}/ >}{track.source==="local" && <button className="noxa-track-delete" onClick={() => deleteTrack(index)} aria-label="Hapus lagu"><Trash2 size={16}/></button>}</div>)}
           </div>
         </div>
       )}
 
-      {tab === "lyrics" && (
-        <div className="noxa-content-card">
-          <div className="noxa-section-heading">
-            <div><h2>Lyrics & Chords</h2><p>Catatan lirik dan chord untuk musik pilihanmu.</p></div>
-          </div>
-          <label className="noxa-field-label">Lyrics</label>
-          <textarea value={lyrics} onChange={event => setLyrics(event.target.value)} placeholder="Tambahkan lirik yang kamu miliki atau berhak gunakan..." />
-          <label className="noxa-field-label">Chords</label>
-          <textarea value={chords} onChange={event => setChords(event.target.value)} placeholder="Contoh: C - G - Am - F" />
+      {tab === "profile" && (
+        <div className="noxa-content-card noxa-profile-page">
+          <div className="noxa-profile-heading"><div className="noxa-profile-avatar"><Headphones size={28}/></div><div><span className="noxa-label">NOXA MUSIC</span><h2>Your listening space</h2><p>Pengaturan dan fitur tambahan.</p></div></div>
+          <div className="noxa-profile-actions"><button onClick={() => setTab("library")}><ListMusic/><span><strong>My Library</strong><small>{tracks.length} audio tersimpan</small></span><ChevronDown/></button><button onClick={() => setTab("search")}><Search/><span><strong>Discover music</strong><small>Cari musik melalui YouTube</small></span><ChevronDown/></button></div>
+          <div className="noxa-section-heading"><div><h2>Studio tools</h2><p>Fitur tambahan Noxa Music.</p></div></div>
+          <label className="noxa-field-label">Lyrics & Chords</label><textarea value={lyrics} onChange={event => setLyrics(event.target.value)} placeholder="Catatan lirik yang kamu miliki atau berhak gunakan..."/>
+          <label className="noxa-field-label">Chords</label><textarea value={chords} onChange={event => setChords(event.target.value)} placeholder="Contoh: C - G - Am - F"/>
+          <div className="noxa-section-heading"><div><h2>Ambient Studio</h2><p>Soundscape untuk fokus dan relaksasi.</p></div></div>
+          <div className="noxa-ambient-grid">{["Rain","Ocean","Forest","Night","Wind","Fireplace"].map(name => <button type="button" className={`noxa-ambient-item ${activeAmbient===name?"active":""}`} key={name} onClick={() => toggleAmbient(name)}><Waves size={22}/><strong>{name}</strong><small>{activeAmbient===name?"Playing · Tap to stop":"Tap to play"}</small>{activeAmbient===name?<Pause size={18}/>:<Play size={18}/>}</button>)}</div>
         </div>
       )}
 
-      {tab === "ambient" && (
-        <div className="noxa-content-card">
-          <div className="noxa-section-heading">
-            <div><h2>Ambient Studio</h2><p>Soundscape untuk fokus dan relaksasi.</p></div>
-          </div>
-          <div className="noxa-ambient-grid">
-            {["Rain", "Ocean", "Forest", "Night", "Wind", "Fireplace"].map(name => (
-              <button type="button" className={`noxa-ambient-item ${activeAmbient === name ? "active" : ""}`} key={name} onClick={() => toggleAmbient(name)}>
-                <Waves size={22} />
-                <strong>{name}</strong>
-                <small>{activeAmbient === name ? "Playing · Tap to stop" : "Tap to play"}</small>
-                {activeAmbient === name ? <Pause size={18} /> : <Play size={18} />}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
       {active && (
         <button className="noxa-island" onClick={() => setIslandOpen(!islandOpen)}>
           <span className="noxa-island-art"><AudioLines size={18} /></span>
