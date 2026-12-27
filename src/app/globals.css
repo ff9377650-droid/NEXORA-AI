@@ -2326,3 +2326,87 @@ input:focus-visible {
     font-size: 10px;
   }
 }
+
+
+/* NOXA MUSIC - YOUTUBE PLAYER */
+.noxa-youtube-player-card {
+  margin: 0 0 22px;
+  overflow: hidden;
+  border: 1px solid #e6e8ec;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 8px 26px #18202b0a;
+}
+.noxa-youtube-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #080a0d;
+}
+.noxa-youtube-frame iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.noxa-youtube-now-playing {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 15px 18px;
+}
+.noxa-youtube-now-copy {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+.noxa-youtube-now-copy .noxa-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #6d7480;
+  font-size: 10px;
+  letter-spacing: 1px;
+}
+.noxa-youtube-now-copy strong {
+  overflow: hidden;
+  color: #17191d;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.noxa-youtube-now-copy small {
+  color: #747b86;
+  font-size: 12px;
+}
+.noxa-youtube-controls {
+  display: flex;
+  flex-shrink: 0;
+  gap: 8px;
+}
+.noxa-youtube-controls button {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  color: #fff;
+  background: #17191d;
+}
+.noxa-youtube-results .noxa-track-row img {
+  flex-shrink: 0;
+}
+.noxa-youtube-results .noxa-track-name strong {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+}
+@media (max-width: 600px) {
+  .noxa-youtube-now-playing { padding: 12px; }
+  .noxa-youtube-now-copy strong { max-width: 52vw; }
+}
