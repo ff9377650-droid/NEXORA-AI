@@ -60,7 +60,8 @@ export default function HomePage() {
   const [libraryTab, setLibraryTab] = useState<"news" | "weather">("news");
   const [authSubmitting, setAuthSubmitting] = useState(false);
   const [profileImage, setProfileImage] = useState("");
-  const [preferredLanguage, setPreferredLanguage] = useState("id");\n  const [tokenBalance] = useState(0);\n  const [selectedPackageId, setSelectedPackageId] = useState<string>("p25000");\n  const [topupOrderId, setTopupOrderId] = useState("");
+  const [preferredLanguage, setPreferredLanguage] = useState("id");\n  const [tokenBalance] = useState(0);
+  const [showTokenLimitModal, setShowTokenLimitModal] = useState(false);\n  const [selectedPackageId, setSelectedPackageId] = useState<string>("p25000");\n  const [topupOrderId, setTopupOrderId] = useState("");
   const isId = preferredLanguage === "id";
   const tr = (id: string, en: string) => isId ? id : en;
 
@@ -375,6 +376,10 @@ export default function HomePage() {
     event.preventDefault();
     const prompt = message.trim();
     if ((!prompt && attachments.length === 0) || sending) return;
+    if (tokenBalance <= 0) {
+      setShowTokenLimitModal(true);
+      return;
+    }
     if (!selectedModel || !selectedModel.includes(":")) {
       setNotice("Pilih model AI terlebih dahulu.");
       return;
@@ -647,6 +652,18 @@ export default function HomePage() {
                              />
                 {chatMessages.length === 0 && <div className="chat-welcome"><div className="chat-mark">N</div><h2>{tr("Ruang kerja Anda dimulai di sini.", "Your workspace starts here.")}</h2><p>{tr("Pilih model AI dan mulai percakapan dengan NEXORA.", "Choose an AI model and start a conversation with NEXORA.")}</p></div>}
                 {chatMessages.map((item, i) => <div className={`local-message ${item.role === "assistant" ? "assistant-message" : "user-message"}`} key={i}><strong>{item.role === "assistant" ? "NEXORA AI" : "YOU"}</strong>{typeof item.content === "string" ? <p>{item.content}</p> : item.content.map((part, index) => part.type === "text" ? <p key={index}>{part.text}</p> : <img className="chat-attachment-image" key={index} src={part.image_url.url} alt="Lampiran chat" />)}</div>)}
+                {showTokenLimitModal && <div className="token-limit-backdrop" role="presentation" onClick={() => setShowTokenLimitModal(false)}>
+                  <section className="token-limit-modal" role="alertdialog" aria-modal="true" aria-labelledby="token-limit-title" onClick={event => event.stopPropagation()}>
+                    <button type="button" className="token-limit-close" onClick={() => setShowTokenLimitModal(false)} aria-label="Tutup"><X size={19} /></button>
+                    <div className="token-limit-visual"><div className="token-limit-ring"><Wallet size={31} /></div><span className="token-limit-pulse" /></div>
+                    <span className="eyebrow">NEXORA TOKEN GUARD</span>
+                    <h2 id="token-limit-title">Token Anda Habis</h2>
+                    <p>Saldo token Anda sudah mencapai batas. Isi ulang token untuk melanjutkan percakapan dengan model AI.</p>
+                    <div className="token-limit-balance"><span>SALDO SAAT INI</span><strong>{formatTokens(tokenBalance)} TOKEN</strong></div>
+                    <button type="button" className="token-limit-topup" onClick={() => { setShowTokenLimitModal(false); setSection("Top Up"); }}>Top Up Token <ArrowUpRight size={18} /></button>
+                    <button type="button" className="token-limit-later" onClick={() => setShowTokenLimitModal(false)}>Nanti saja</button>
+                  </section>
+                </div>}
                 {notice && <p className="notice">{notice}</p>}
                 {imageDialog && <div className="image-tool-backdrop" role="presentation" onClick={() => !imageBusy && setImageDialog(null)}>
                   <form className="image-tool-dialog" onSubmit={generateChatImage} onClick={event => event.stopPropagation()}>
