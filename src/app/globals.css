@@ -2410,3 +2410,92 @@ input:focus-visible {
   .noxa-youtube-now-playing { padding: 12px; }
   .noxa-youtube-now-copy strong { max-width: 52vw; }
 }
+
+
+/* NOXA MUSIC — CLEAN STREAMING APP LAYOUT */
+.noxa-page {
+  --noxa-ink: #17191d;
+  --noxa-muted: #858993;
+  --noxa-line: #eceef1;
+  color: var(--noxa-ink);
+  padding-bottom: 112px;
+}
+.noxa-page .noxa-header {
+  display:flex;align-items:center;justify-content:space-between;gap:18px;
+  padding:26px 0 24px;border-bottom:1px solid var(--noxa-line);
+}
+.noxa-page .noxa-header h1 {font-size:clamp(27px,4vw,38px);letter-spacing:-1.6px;margin:5px 0;color:#17191d}
+.noxa-page .noxa-header p {color:#858993;margin:0;font-size:13px}
+.noxa-page .noxa-eyebrow,.noxa-page .noxa-label {font-size:10px;letter-spacing:1.5px;font-weight:750;color:#858993}
+.noxa-page .noxa-brand-mark {width:46px;height:46px;border:1px solid #e8e9ec;border-radius:50%;display:grid;place-items:center;color:#202329}
+.noxa-app-nav {display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:8px;margin:20px 0 25px;background:#f5f6f7;border-radius:15px}
+.noxa-app-nav button {display:flex;align-items:center;justify-content:center;gap:8px;min-height:42px;border:0;border-radius:10px;background:transparent;color:#777c85;font-size:12px;font-weight:650;cursor:pointer}
+.noxa-app-nav button.active {background:#fff;color:#17191d;box-shadow:0 2px 9px #161b250d}
+.noxa-home-layout {display:grid;gap:28px}
+.noxa-home-hero {position:relative;overflow:hidden;min-height:245px;padding:30px;border-radius:22px;background:linear-gradient(120deg,#e9e9e6,#f4f3ef 65%,#e5e7e8)}
+.noxa-home-hero h2 {font-size:clamp(34px,6vw,52px);line-height:.98;letter-spacing:-2.4px;margin:17px 0 12px;color:#191b1e}
+.noxa-home-hero h2 span {color:#85878a}
+.noxa-home-hero p {font-size:13px;color:#656a72}
+.noxa-home-hero>button {display:inline-flex;align-items:center;gap:9px;margin-top:12px;padding:11px 16px;border:0;border-radius:30px;background:#191b1e;color:#fff;font-weight:650;font-size:12px;cursor:pointer}
+.noxa-home-section {display:grid;gap:14px}
+.noxa-home-section-head {display:flex;align-items:end;justify-content:space-between;gap:12px}
+.noxa-home-section-head h2,.noxa-search-intro h2 {font-size:21px;letter-spacing:-.6px;margin:5px 0;color:#1b1d21}
+.noxa-home-section-head>button {border:0;background:none;color:#646a73;font-size:12px;cursor:pointer}
+.noxa-mood-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.noxa-mood-card {position:relative;display:flex;flex-direction:column;justify-content:end;align-items:start;gap:7px;min-height:145px;padding:16px;border:1px solid #e9e9e7;border-radius:16px;text-align:left;cursor:pointer}
+.noxa-mood-card.sand {background:linear-gradient(145deg,#e9dfd1,#f4eee7)}
+.noxa-mood-card.stone {background:linear-gradient(145deg,#dfe1e2,#f1f2f2)}
+.noxa-mood-card.mist {background:linear-gradient(145deg,#dce5e4,#eef3f1)}
+.noxa-mood-card span {font-size:10px;color:#777b80}
+.noxa-mood-card strong {font-size:15px;color:#202226}
+.noxa-mood-card i {position:absolute;right:12px;top:12px;width:31px;height:31px;display:grid;place-items:center;border-radius:50%;background:#ffffffb8;color:#202226}
+.noxa-home-muted {font-size:13px;color:#898d95;padding:18px 0}
+.noxa-search-page {display:grid;gap:18px}
+.noxa-search-intro {padding:8px 0}
+.noxa-search-intro h2 {font-size:clamp(24px,4vw,32px);margin:8px 0}
+.noxa-search-intro p {font-size:13px;color:#858993;margin:0}
+.noxa-page .noxa-search {display:flex;align-items:center;gap:10px;padding:7px 9px 7px 14px;border:1px solid #e6e8eb;border-radius:13px;background:#fff}
+.noxa-page .noxa-search input {flex:1;min-width:0;border:0;outline:0;padding:9px 0;background:transparent;color:#202226;font-size:13px}
+.noxa-page .noxa-search .noxa-outline-button {white-space:nowrap;padding:10px 14px;border:0;border-radius:9px;background:#1b1d20;color:#fff;font-size:12px}
+.noxa-page .noxa-content-card {padding:20px;border:1px solid #eceef0;border-radius:18px;background:#fff}
+.noxa-page .noxa-section-heading h2 {font-size:18px;color:#202226;margin:5px 0}
+.noxa-page .noxa-section-heading p,.noxa-page .noxa-helper {font-size:12px;color:#858993}
+.noxa-page .noxa-track-row {display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid #f0f1f2}
+.noxa-page .noxa-track-select {display:flex;align-items:center;gap:12px;min-width:0;flex:1;border:0;background:none;text-align:left;cursor:pointer}
+.noxa-page .noxa-track-name {display:grid;gap:5px;min-width:0}
+.noxa-page .noxa-track-name strong {font-size:13px;color:#22252a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.noxa-page .noxa-track-name small {font-size:11px;color:#898d95}
+.noxa-page .noxa-track-icon {width:43px;height:43px;flex:0 0 43px;display:grid;place-items:center;border-radius:10px;background:#f0f1f2;color:#5d626a}
+.noxa-page .noxa-track-delete {width:36px;height:36px;display:grid;place-items:center;border:0;border-radius:50%;background:#f4f5f6;color:#41454c;cursor:pointer}
+.noxa-page .noxa-empty,.noxa-search-empty {display:grid;justify-items:center;gap:9px;padding:36px 15px;color:#8b9098;text-align:center}
+.noxa-search-empty strong {font-size:14px;color:#33363b}
+.noxa-search-empty span {font-size:12px}
+.noxa-profile-heading {display:flex;align-items:center;gap:14px;margin-bottom:22px}
+.noxa-profile-avatar {width:58px;height:58px;display:grid;place-items:center;border-radius:17px;background:#eff0f1;color:#33363b}
+.noxa-profile-heading h2 {font-size:19px;margin:4px 0;color:#202226}
+.noxa-profile-heading p {font-size:12px;color:#858993;margin:0}
+.noxa-profile-actions {display:grid;gap:8px;margin-bottom:25px}
+.noxa-profile-actions button {display:flex;align-items:center;gap:12px;padding:14px;border:1px solid #eceef0;border-radius:12px;background:#fff;text-align:left;color:#333;cursor:pointer}
+.noxa-profile-actions button span {flex:1;display:grid;gap:4px}
+.noxa-profile-actions button strong {font-size:13px}
+.noxa-profile-actions button small {font-size:11px;color:#858993}
+.noxa-page .noxa-island {position:fixed;z-index:80;left:50%;bottom:16px;transform:translateX(-50%);width:min(560px,calc(100% - 28px));display:flex;align-items:center;gap:12px;padding:11px 14px;border:1px solid #dedfe2;border-radius:16px;background:#fff;color:#202226;box-shadow:0 10px 35px #10182820}
+.noxa-page .noxa-island-art {width:38px;height:38px;display:grid;place-items:center;border-radius:10px;background:#f0f1f2}
+.noxa-page .noxa-island-title {flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-weight:650}
+.noxa-page .noxa-island-action {display:grid;place-items:center}
+.noxa-page .noxa-island-expanded {position:fixed;z-index:79;left:50%;bottom:75px;transform:translateX(-50%);width:min(560px,calc(100% - 28px));padding:18px;border:1px solid #e5e6e8;border-radius:16px;background:#fff;box-shadow:0 10px 35px #10182820;color:#222}
+.noxa-page .noxa-island-expanded>div {display:flex;gap:12px;margin-top:14px}
+.noxa-page .noxa-island-expanded button {width:38px;height:38px;display:grid;place-items:center;border:0;border-radius:50%;background:#f0f1f2;color:#222}
+.noxa-page .noxa-youtube-player-card {border:1px solid #e8e9ec;border-radius:17px;overflow:hidden;background:#fff}
+@media(max-width:600px) {
+ .noxa-page .noxa-header {padding:18px 0}
+ .noxa-home-hero {min-height:220px;padding:23px}
+ .noxa-mood-grid {grid-template-columns:1fr}
+ .noxa-mood-card {min-height:105px}
+ .noxa-app-nav {position:sticky;top:0;z-index:30}
+ .noxa-app-nav button {flex-direction:column;gap:4px;font-size:10px;min-height:48px}
+ .noxa-page .noxa-content-card {padding:15px}
+ .noxa-page .noxa-search {flex-wrap:wrap}
+ .noxa-page .noxa-search input {min-width:calc(100% - 40px)}
+ .noxa-page .noxa-search .noxa-outline-button {margin-left:auto}
+}
