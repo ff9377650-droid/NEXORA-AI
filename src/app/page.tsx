@@ -46,6 +46,8 @@ export default function HomePage() {
   const [authSubmitting, setAuthSubmitting] = useState(false);
   const [profileImage, setProfileImage] = useState("");
   const [preferredLanguage, setPreferredLanguage] = useState("id");
+  const isId = preferredLanguage === "id";
+  const tr = (id: string, en: string) => isId ? id : en;
 
   const handleProfileImageChange = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -82,7 +84,7 @@ export default function HomePage() {
     setPreferredLanguage(value);
     try {
       localStorage.setItem("nexora-language", value);
-      setNotice("Preferensi bahasa berhasil disimpan.");
+      setNotice(value === "id" ? "Bahasa aplikasi diubah ke Bahasa Indonesia." : "App language changed to English.");
     } catch {
       setNotice("Preferensi bahasa tidak dapat disimpan.");
     }
@@ -175,6 +177,10 @@ export default function HomePage() {
       authListener.subscription.unsubscribe();
     };
   }, []);
+
+  useEffect(() => {
+    document.documentElement.lang = preferredLanguage;
+  }, [preferredLanguage]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -422,7 +428,7 @@ export default function HomePage() {
                 className={`nav-item ${section === item.name ? "active" : ""}`}
                 onClick={() => { setSection(item.name as Section); setMobileMenu(false); }}>
                 <Icon size={19} strokeWidth={1.8} />
-                <span>{item.name}</span>
+                <span>{tr(({Dashboard:"Dasbor", "Noxa Music":"Noxa Music", "AI Workspace":"Ruang AI", "Riwayat Chat":"Riwayat Chat", Library:"Pustaka", Profil:"Profil", Pengaturan:"Pengaturan", Developer:"Pengembang"} as Record<string,string>)[item.name] || item.name, item.name === "Dashboard" ? "Dashboard" : item.name === "Noxa Music" ? "Noxa Music" : item.name === "AI Workspace" ? "AI Workspace" : item.name === "Riwayat Chat" ? "Chat History" : item.name === "Library" ? "Library" : item.name === "Profil" ? "Profile" : item.name === "Pengaturan" ? "Settings" : "Developer")}</span>
                 {section === item.name && <span className="nav-indicator" />}
               </button>
             );
@@ -434,7 +440,7 @@ export default function HomePage() {
             <div className="avatar">{name.charAt(0).toUpperCase()}</div>
             <div className="account-info"><strong>{name}</strong><small>Authenticated account</small></div>
           </div>
-          <button className="logout-button" onClick={logout}><LogOut size={17} /> Sign out</button>
+          <button className="logout-button" onClick={logout}><LogOut size={17} /> {tr("Keluar", "Sign out")}</button>
         </div>
       </aside>
 
@@ -443,7 +449,7 @@ export default function HomePage() {
       <section className="app-main">
         <header className="app-topbar">
           <button className="mobile-menu-button" onClick={() => setMobileMenu(true)}><Menu size={21} /></button>
-          <div className="breadcrumb">NEXORA <span>/</span> {section}</div>
+          <div className="breadcrumb">NEXORA <span>/</span> {tr(({Dashboard:"Dasbor", "AI Workspace":"Ruang AI", "Riwayat Chat":"Riwayat Chat", Library:"Pustaka", Profil:"Profil", Pengaturan:"Pengaturan", Developer:"Pengembang", "Noxa Music":"Noxa Music"} as Record<string,string>)[section], section === "Dashboard" ? "Dashboard" : section === "AI Workspace" ? "AI Workspace" : section === "Riwayat Chat" ? "Chat History" : section === "Library" ? "Library" : section === "Profil" ? "Profile" : section === "Pengaturan" ? "Settings" : section === "Developer" ? "Developer" : "Noxa Music")}</div>
           <div className="topbar-right">
             <span className="system-status"><span /> SECURE SESSION</span>
             <div className="avatar top-avatar">{name.charAt(0).toUpperCase()}</div>
@@ -454,43 +460,43 @@ export default function HomePage() {
           {section === "Dashboard" && (
             <>
               <div className="page-heading">
-                <div><span className="eyebrow">PERSONAL WORKSPACE</span><h1>Welcome, {name}</h1>
-                  <p>Your workspace is ready. What would you like to work on today?</p></div>
+                <div><span className="eyebrow">{tr("RUANG KERJA PRIBADI", "PERSONAL WORKSPACE")}</span><h1>{tr("Selamat datang", "Welcome")}, {name}</h1>
+                  <p>{tr("Ruang kerja Anda siap. Apa yang ingin Anda lakukan hari ini?", "Your workspace is ready. What would you like to work on today?")}</p></div>
                 <div className="date-label">NEXORA-ONE · VERSION 1.0</div>
               </div>
 
               <div className="welcome-banner">
-                <div><span className="banner-label">YOUR DIGITAL SPACE</span>
-                  <h2>Think clearly.<br />Create without limits.</h2>
-                  <p>One unified space for your ideas and daily productivity.</p>
-                  <button onClick={() => setSection("AI Workspace")}>Open workspace <ArrowUpRight size={17} /></button>
+                <div><span className="banner-label">{tr("RUANG DIGITAL ANDA", "YOUR DIGITAL SPACE")}</span>
+                  <h2>{tr("Berpikir jernih.", "Think clearly.")}<br />{tr("Berkarya tanpa batas.", "Create without limits.")}</h2>
+                  <p>{tr("Satu ruang terpadu untuk ide dan produktivitas harian Anda.", "One unified space for your ideas and daily productivity.")}</p>
+                  <button onClick={() => setSection("AI Workspace")}>{tr("Buka ruang kerja", "Open workspace")} <ArrowUpRight size={17} /></button>
                 </div>
                 <div className="banner-art"><div className="banner-ring ring-a" /><div className="banner-ring ring-b" /><div className="banner-core">N</div></div>
               </div>
 
-              <div className="section-title"><div><h2>Workspace overview</h2><p>Your activity at a glance</p></div></div>
+              <div className="section-title"><div><h2>{tr("Ringkasan ruang kerja", "Workspace overview")}</h2><p>{tr("Aktivitas Anda sekilas", "Your activity at a glance")}</p></div></div>
               <div className="overview-grid">
-                <div className="overview-card"><div className="overview-icon"><MessageSquare /></div><span>CHAT HISTORY</span><strong>{chats.length}</strong><small>Saved locally on this device</small></div>
-                <div className="overview-card"><div className="overview-icon"><Library /></div><span>LIBRARY</span><strong>Ready</strong><small>Local file workspace</small></div>
-                <div className="overview-card"><div className="overview-icon"><Activity /></div><span>SYSTEM STATUS</span><strong>Online</strong><small>App interface available</small></div>
-                <div className="overview-card"><div className="overview-icon"><Cpu /></div><span>AI ENGINE</span><strong>Preview</strong><small>AI integration not enabled</small></div>
+                <div className="overview-card"><div className="overview-icon"><MessageSquare /></div><span>{tr("RIWAYAT CHAT", "CHAT HISTORY")}</span><strong>{chats.length}</strong><small>{tr("Tersimpan di perangkat ini", "Saved locally on this device")}</small></div>
+                <div className="overview-card"><div className="overview-icon"><Library /></div><span>{tr("PUSTAKA", "LIBRARY")}</span><strong>{tr("Siap", "Ready")}</strong><small>{tr("Ruang file lokal", "Local file workspace")}</small></div>
+                <div className="overview-card"><div className="overview-icon"><Activity /></div><span>{tr("STATUS SISTEM", "SYSTEM STATUS")}</span><strong>{tr("Online", "Online")}</strong><small>{tr("Antarmuka aplikasi tersedia", "App interface available")}</small></div>
+                <div className="overview-card"><div className="overview-icon"><Cpu /></div><span>AI ENGINE</span><strong>{tr("Pratinjau", "Preview")}</strong><small>{tr("Integrasi AI belum diaktifkan", "AI integration not enabled")}</small></div>
               </div>
 
-              <div className="section-title"><div><h2>Quick access</h2><p>Continue to a workspace section</p></div></div>
+              <div className="section-title"><div><h2>{tr("Akses cepat", "Quick access")}</h2><p>{tr("Lanjutkan ke bagian ruang kerja", "Continue to a workspace section")}</p></div></div>
               <div className="quick-grid">
-                <button onClick={() => setSection("Noxa Music")}><Disc3 /><span><strong>Noxa Music</strong><small>Ad-free music player</small></span><ArrowUpRight /></button>
-                <button onClick={() => setSection("AI Workspace")}><MessageSquare /><span><strong>AI Workspace</strong><small>Open chat interface</small></span><ArrowUpRight /></button>
-                <button onClick={() => setSection("Riwayat Chat")}><Clock3 /><span><strong>Chat history</strong><small>View saved conversations</small></span><ArrowUpRight /></button>
-                <button onClick={() => setSection("Library")}><Library /><span><strong>My Library</strong><small>Manage local files</small></span><ArrowUpRight /></button>
-                                 <button onClick={() => { setSection("Library"); setLibraryTab("news"); }}><MessageSquare /><span><strong>News</strong><small>Latest information</small></span><ArrowUpRight /></button>
-                                 <button onClick={() => { setSection("Library"); setLibraryTab("weather"); }}><Activity /><span><strong>Weather</strong><small>Weather forecast</small></span><ArrowUpRight /></button>
+                <button onClick={() => setSection("Noxa Music")}><Disc3 /><span><strong>Noxa Music</strong><small>{tr("Pemutar musik tanpa iklan", "Ad-free music player")}</small></span><ArrowUpRight /></button>
+                <button onClick={() => setSection("AI Workspace")}><MessageSquare /><span><strong>AI Workspace</strong><small>{tr("Buka antarmuka percakapan", "Open chat interface")}</small></span><ArrowUpRight /></button>
+                <button onClick={() => setSection("Riwayat Chat")}><Clock3 /><span><strong>Chat history</strong><small>{tr("Lihat percakapan tersimpan", "View saved conversations")}</small></span><ArrowUpRight /></button>
+                <button onClick={() => setSection("Library")}><Library /><span><strong>My Library</strong><small>{tr("Kelola file lokal", "Manage local files")}</small></span><ArrowUpRight /></button>
+                                 <button onClick={() => { setSection("Library"); setLibraryTab("news"); }}><MessageSquare /><span><strong>News</strong><small>{tr("Informasi terbaru", "Latest information")}</small></span><ArrowUpRight /></button>
+                                 <button onClick={() => { setSection("Library"); setLibraryTab("weather"); }}><Activity /><span><strong>Weather</strong><small>{tr("Prakiraan cuaca", "Weather forecast")}</small></span><ArrowUpRight /></button>
               </div>
             </>
           )}
 
           {section === "AI Workspace" && (
             <div className="content-card">
-              <div className="page-heading"><div><span className="eyebrow">WORKSPACE</span><h1>AI Workspace</h1><p>Chat interface preview.</p></div></div>
+              <div className="page-heading"><div><span className="eyebrow">{tr("RUANG KERJA", "WORKSPACE")}</span><h1>AI Workspace</h1><p>{tr("Pratinjau antarmuka percakapan.", "Chat interface preview.")}</p></div></div>
               <div className="chat-preview">
                 <ModelPanel
                                models={models as NexoraModel[]}
@@ -501,11 +507,11 @@ export default function HomePage() {
                                  localStorage.setItem("nexora-model", modelId);
                                }}
                              />
-                {chatMessages.length === 0 && <div className="chat-welcome"><div className="chat-mark">N</div><h2>Your workspace starts here.</h2><p>Pilih model AI dan mulai percakapan dengan NEXORA.</p></div>}
+                {chatMessages.length === 0 && <div className="chat-welcome"><div className="chat-mark">N</div><h2>{tr("Ruang kerja Anda dimulai di sini.", "Your workspace starts here.")}</h2><p>{tr("Pilih model AI dan mulai percakapan dengan NEXORA.", "Choose an AI model and start a conversation with NEXORA.")}</p></div>}
                 {chatMessages.map((item, i) => <div className={`local-message ${item.role === "assistant" ? "assistant-message" : "user-message"}`} key={i}><strong>{item.role === "assistant" ? "NEXORA AI" : "YOU"}</strong><p>{item.content}</p></div>)}
                 {notice && <p className="notice">{notice}</p>}
                 <form className="chat-input" onSubmit={sendMessage}>
-                  <input value={message} onChange={e => setMessage(e.target.value)} placeholder="Write a message..." disabled={sending} />
+                  <input value={message} onChange={e => setMessage(e.target.value)} placeholder={tr("Tulis pesan...", "Write a message...")} disabled={sending} />
                   <button type="submit" disabled={sending || !message.trim()}><ArrowUpRight size={19} /></button>
                 </form>
                 <small className="preview-caption">{sending ? "NEXORA SEDANG MENYIAPKAN JAWABAN..." : "AI GATEWAY · BANGUNWEB / OPENROUTER / GROQ"}</small>
@@ -515,10 +521,10 @@ export default function HomePage() {
 
           {section === "Riwayat Chat" && (
             <div className="content-card">
-              <div className="page-heading"><div><span className="eyebrow">YOUR ACTIVITY</span><h1>Chat History</h1><p>Messages saved on this device.</p></div></div>
-              {chats.length === 0 ? <div className="empty-state"><Clock3 size={30} /><h3>No conversations yet</h3><p>Your local chat history will appear here.</p><button onClick={() => setSection("AI Workspace")}>Start a conversation</button></div> :
+              <div className="page-heading"><div><span className="eyebrow">{tr("AKTIVITAS ANDA", "YOUR ACTIVITY")}</span><h1>{tr("Riwayat Chat", "Chat History")}</h1><p>{tr("Pesan yang tersimpan di perangkat ini.", "Messages saved on this device.")}</p></div></div>
+              {chats.length === 0 ? <div className="empty-state"><Clock3 size={30} /><h3>{tr("Belum ada percakapan", "No conversations yet")}</h3><p>{tr("Riwayat chat lokal akan muncul di sini.", "Your local chat history will appear here.")}</p><button onClick={() => setSection("AI Workspace")}>{tr("Mulai percakapan", "Start a conversation")}</button></div> :
                 chats.map((chat, i) => <div className="history-row" key={i}><MessageSquare size={18} /><span>{chat}</span><small>Local</small></div>)}
-              {chats.length > 0 && <button className="text-action" onClick={() => { setChats([]); localStorage.removeItem("nexora-chats"); }}>Clear history</button>}
+              {chats.length > 0 && <button className="text-action" onClick={() => { setChats([]); localStorage.removeItem("nexora-chats"); }}>{tr("Hapus riwayat", "Clear history")}</button>}
             </div>
           )}
 
@@ -530,9 +536,9 @@ export default function HomePage() {
                              <div className="content-card">
                                <div className="page-heading">
                                  <div>
-                                   <span className="eyebrow">PERSONAL INFORMATION</span>
+                                   <span className="eyebrow">{tr("INFORMASI PRIBADI", "PERSONAL INFORMATION")}</span>
                                    <h1>Library</h1>
-                                   <p>News and weather information in one place.</p>
+                                   <p>{tr("Informasi berita dan cuaca dalam satu tempat.", "News and weather information in one place.")}</p>
                                  </div>
                                </div>
 
@@ -540,11 +546,11 @@ export default function HomePage() {
                                  <button
                                    className={libraryTab === "news" ? "library-tab active" : "library-tab"}
                                    onClick={() => setLibraryTab("news")}
-                                 >News</button>
+                                 >{tr("Berita", "News")}</button>
                                  <button
                                    className={libraryTab === "weather" ? "library-tab active" : "library-tab"}
                                    onClick={() => setLibraryTab("weather")}
-                                 >Weather</button>
+                                 >{tr("Cuaca", "Weather")}</button>
                                </div>
 
                                {libraryTab === "news" ? <NewsPanel /> : <WeatherPanel />}
@@ -553,7 +559,7 @@ export default function HomePage() {
 
           {section === "Profil" && (
             <div className="content-card">
-              <div className="page-heading"><div><span className="eyebrow">ACCOUNT</span><h1>Profile</h1><p>Your local preview account information.</p></div></div>
+              <div className="page-heading"><div><span className="eyebrow">{tr("AKUN", "ACCOUNT")}</span><h1>{tr("Profil", "Profile")}</h1><p>{tr("Informasi akun lokal Anda.", "Your local preview account information.")}</p></div></div>
               <div className="profile-panel">
                 <div className="profile-avatar">
                   {profileImage ? <img src={profileImage} alt="Foto profil" /> : name.charAt(0).toUpperCase()}
@@ -571,37 +577,24 @@ export default function HomePage() {
 
           {section === "Pengaturan" && (
             <div className="content-card">
-              <div className="page-heading"><div><span className="eyebrow">PREFERENCES</span><h1>Settings</h1><p>Application information and preferences.</p></div></div>
-              <div className="settings-row"><div><strong>Application theme</strong><small>Light neumorphism interface</small></div><span>LIGHT</span></div>
-              <div className="settings-row"><div><strong>Local session</strong><small>Login preview stored on this device</small></div><span>ACTIVE</span></div>
+              <div className="page-heading"><div><span className="eyebrow">{tr("PREFERENSI", "PREFERENCES")}</span><h1>{tr("Pengaturan", "Settings")}</h1><p>{tr("Informasi dan preferensi aplikasi.", "Application information and preferences.")}</p></div></div>
+              <div className="settings-row"><div><strong>{tr("Tema aplikasi", "Application theme")}</strong><small>{tr("Antarmuka neumorfik terang", "Light neumorphism interface")}</small></div><span>LIGHT</span></div>
+              <div className="settings-row"><div><strong>{tr("Sesi lokal", "Local session")}</strong><small>{tr("Sesi login tersimpan di perangkat ini", "Login preview stored on this device")}</small></div><span>ACTIVE</span></div>
               <div className="settings-row">
-                  <div><strong>Application language</strong><small>Choose your preferred language</small></div>
+                  <div><strong>{tr("Bahasa aplikasi", "Application language")}</strong><small>{tr("Pilih bahasa yang ingin digunakan", "Choose your preferred language")}</small></div>
                   <select className="language-select" value={preferredLanguage} onChange={handleLanguageChange}>
                     <option value="id">Bahasa Indonesia</option>
                     <option value="en">English</option>
-                    <option value="ms">Bahasa Melayu</option>
-                    <option value="ar">العربية</option>
-                    <option value="zh">中文</option>
-                    <option value="ja">日本語</option>
-                    <option value="ko">한국어</option>
-                    <option value="hi">हिन्दी</option>
-                    <option value="fr">Français</option>
-                    <option value="de">Deutsch</option>
-                    <option value="es">Español</option>
-                    <option value="pt">Português</option>
-                    <option value="ru">Русский</option>
-                    <option value="th">ไทย</option>
-                    <option value="vi">Tiếng Việt</option>
-                    <option value="tr">Türkçe</option>
+
                   </select>
                 </div>
-                <div className="settings-row"><div><strong>AI integration</strong><small>Connected through NEXORA API</small></div><span>ACTIVE</span></div>
+                <div className="settings-row"><div><strong>{tr("Integrasi AI", "AI integration")}</strong><small>{tr("Terhubung melalui NEXORA API", "Connected through NEXORA API")}</small></div><span>ACTIVE</span></div>
             </div>
           )}
 
           {section === "Developer" && (
             <div className="content-card">
-              <div className="page-heading"><div><span className="eyebrow">APPLICATION INFORMATION</span><h1>Developer</h1><p>About this application.</p></div></div>
+              <div className="page-heading"><div><span className="eyebrow">{tr("INFORMASI APLIKASI", "APPLICATION INFORMATION")}</span><h1>{tr("Pengembang", "Developer")}</h1><p>{tr("Tentang aplikasi ini.", "About this application.")}</p></div></div>
               <div className="developer-panel">
                 <img className="developer-photo" src="/images/developer-angx.jpeg" alt="AngX Code - Developer" />
                 <h2>AngX Code</h2>
