@@ -40,6 +40,7 @@ export default function HomePage() {
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
   const [showComposerMenu, setShowComposerMenu] = useState(false);
+  const [webMode, setWebMode] = useState<"off" | "search" | "research">("off");
   const [imageDialog, setImageDialog] = useState<"generate" | "hd" | null>(null);
   const [imagePrompt, setImagePrompt] = useState("");
   const [imageModels, setImageModels] = useState<ImageModel[]>([]);
@@ -322,9 +323,19 @@ export default function HomePage() {
     }
     const messages: Record<string, string> = {
       plugin: "Plugin akan dihubungkan melalui katalog integrasi NEXORA.",
-      web: "Pencarian Web belum terhubung ke penyedia pencarian di backend.",
-      research: "Riset Lebih Dalam memerlukan layanan pencarian web dan pipeline riset."
+      web: "",
+      research: ""
     };
+    if (tool === "web") {
+      setWebMode(current => current === "search" ? "off" : "search");
+      setNotice(webMode === "search" ? "Pencarian Web dimatikan." : "Pencarian Web diaktifkan untuk pesan berikutnya.");
+      return;
+    }
+    if (tool === "research") {
+      setWebMode(current => current === "research" ? "off" : "research");
+      setNotice(webMode === "research" ? "Riset Lebih Dalam dimatikan." : "Riset Lebih Dalam diaktifkan untuk pesan berikutnya.");
+      return;
+    }
     setNotice(messages[tool] || "Fitur belum tersedia.");
   };
 
@@ -393,7 +404,7 @@ export default function HomePage() {
           "Content-Type": "application/json",
           Authorization: `Bearer ${sessionData.session.access_token}`
         },
-        body: JSON.stringify({ model: selectedModel, messages: nextMessages.slice(-40), max_tokens: 2048 })
+        body: JSON.stringify({ model: selectedModel, messages: nextMessages.slice(-40), max_tokens: webMode === "research" ? 4096 : 2048, web_search: webMode !== "off", deep_research: webMode === "research" })
       });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || "Permintaan AI gagal.");
@@ -659,8 +670,8 @@ export default function HomePage() {
                       <button type="button" onClick={() => chooseComposerTool("image")}><ImagePlus size={17} /><span><strong>Generate Image</strong><small>Buat gambar dengan AI</small></span></button>
                       <button type="button" onClick={() => chooseComposerTool("hd")}><Sparkles size={17} /><span><strong>HD Image</strong><small>Gambar resolusi tinggi</small></span></button>
                       <button type="button" onClick={() => chooseComposerTool("plugin")}><Plug size={17} /><span><strong>Plugin</strong><small>Integrasi layanan tambahan</small></span></button>
-                      <button type="button" onClick={() => chooseComposerTool("web")}><Globe size={17} /><span><strong>Pencarian Web</strong><small>Cari informasi terbaru</small></span></button>
-                      <button type="button" onClick={() => chooseComposerTool("research")}><SearchCheck size={17} /><span><strong>Riset Lebih Dalam</strong><small>Analisis dan rangkuman mendalam</small></span></button>
+                      <button type="button" onClick={() => chooseComposerTool("web")}><Globe size={17} /><span><strong>Pencarian Web {webMode === "search" ? "✓" : ""}</strong><small>{webMode === "search" ? "Aktif untuk pesan berikutnya" : "Cari informasi terbaru"}</small></span></button>
+                      <button type="button" onClick={() => chooseComposerTool("research")}><SearchCheck size={17} /><span><strong>Riset Lebih Dalam {webMode === "research" ? "✓" : ""}</strong><small>{webMode === "research" ? "Aktif untuk pesan berikutnya" : "Analisis dengan pencarian berulang"}</small></span></button>
                     </div>}
                   </div>
                   <input ref={fileInputRef} className="chat-file-input" type="file" accept="image/*,.txt,.md,.csv,.json,text/plain,text/markdown,text/csv,application/json" multiple onChange={handleChatFiles} />
