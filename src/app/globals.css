@@ -2972,3 +2972,39 @@ input:focus-visible {
 .image-tool-dialog textarea { resize: vertical; }
 .image-tool-submit { min-height: 44px; border: 0; border-radius: 11px; background: #263c63; color: white; font-weight: 650; cursor: pointer; }
 .image-tool-submit:disabled { opacity: .55; cursor: not-allowed; }
+
+
+/* NEXORA TOKEN WALLET */
+.token-profile-card{width:100%;display:flex;align-items:center;gap:14px;margin:0 0 22px;padding:17px;border:1px solid #dce2eb;border-radius:16px;background:linear-gradient(120deg,#f8fafc,#edf1f6);color:#202b40;text-align:left;cursor:pointer}
+.token-profile-card:hover,.token-package:hover{border-color:#9daec8;transform:translateY(-1px)}
+.token-profile-icon{width:46px;height:46px;display:grid;place-items:center;border-radius:13px;background:#e1e8f2;color:#344c70;flex:none}
+.token-profile-copy{display:grid;gap:4px;flex:1}
+.token-profile-copy small,.token-balance-card>span{font-size:10px;letter-spacing:1.2px;color:#78869b;font-weight:750}
+.token-profile-copy strong{font-size:18px;color:#202b40}
+.token-profile-copy em{font-size:12px;color:#7a8799;font-style:normal}
+.token-page{display:grid;gap:18px}
+.token-balance-card{display:grid;justify-items:start;gap:7px;padding:25px;border-radius:20px;background:linear-gradient(125deg,#17263e,#344b6c);color:#fff}
+.token-balance-card>span{color:#c5d0df}
+.token-balance-card>strong{font-size:clamp(32px,7vw,48px);letter-spacing:-1.5px}
+.token-balance-card>small{color:#d1d9e5}
+.token-balance-card button,.token-primary-button{display:flex;align-items:center;justify-content:center;gap:9px;min-height:46px;padding:0 18px;border:0;border-radius:11px;background:#fff;color:#20324e;font-weight:700;cursor:pointer}
+.token-balance-card button{margin-top:10px}
+.token-info-note{padding:15px 17px;border:1px solid #e1e6ed;border-radius:13px;background:#f7f9fc;color:#43516a}
+.token-info-note strong{font-size:13px}
+.token-info-note p{margin:6px 0 0;font-size:12px;line-height:1.65;color:#718096}
+.token-package-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+.token-package{position:relative;display:grid;justify-items:start;gap:5px;min-width:0;padding:17px 14px;border:1px solid #dfe5ed;border-radius:15px;background:#fff;color:#26364e;text-align:left;cursor:pointer;transition:.2s}
+.token-package.selected{border:2px solid #405a80;background:#f3f6fa;padding:16px 13px;box-shadow:0 0 0 3px #405a8010}
+.token-package>span{font-size:13px;color:#6c7a8e}
+.token-package>strong{font-size:clamp(18px,4vw,23px);overflow-wrap:anywhere}
+.token-package>small{font-size:11px;color:#7e8ba0}
+.token-package>em{position:absolute;right:10px;top:10px;font-size:9px;font-style:normal;font-weight:700;color:#405a80}
+.token-order-summary{display:grid;grid-template-columns:1fr auto;gap:10px;padding:16px;border:1px solid #e1e6ed;border-radius:13px;background:#fafbfd}
+.token-order-summary span{font-size:12px;color:#7b8799}
+.token-order-summary strong{font-size:13px;color:#2c3d57;text-align:right;overflow-wrap:anywhere}
+.token-primary-button{width:100%;background:#263d60;color:#fff}
+.token-back-button{display:inline-flex;align-items:center;gap:8px;justify-self:start;padding:9px 0;border:0;background:transparent;color:#63738a;font-size:13px;font-weight:650;cursor:pointer}
+.qris-placeholder{min-height:220px;display:grid;place-content:center;justify-items:center;gap:10px;padding:25px;border:1.5px dashed #bdc8d8;border-radius:17px;background:#f8fafc;color:#52647d;text-align:center}
+.qris-placeholder strong{font-size:16px;color:#30425e}
+.qris-placeholder p{max-width:330px;margin:0;color:#7b8799;font-size:12px;line-height:1.6}
+@media(max-width:480px){.token-package-grid{gap:8px}.token-package{padding:14px 11px}.token-package.selected{padding:13px 10px}.token-profile-card{padding:14px}}
