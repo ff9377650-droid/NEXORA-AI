@@ -380,9 +380,9 @@ export default function HomePage() {
       return;
     }
 
-    const attachmentParts: ChatContentPart[] = attachments.flatMap(file => {
-      if (file.dataUrl) return [{ type: "image_url" as const, image_url: { url: file.dataUrl } }];
-      return file.text ? [{ type: "text" as const, text: "\n\nFile " + file.name + ":\n" + file.text }] : [];
+    const attachmentParts: ChatContentPart[] = attachments.flatMap<ChatContentPart>((file): ChatContentPart[] => {
+      if (file.dataUrl) return [{ type: "image_url", image_url: { url: file.dataUrl } }];
+      return file.text ? [{ type: "text", text: "\n\nFile " + file.name + ":\n" + file.text }] : [];
     });
     const userContent: string | ChatContentPart[] = attachmentParts.length ? [{ type: "text", text: prompt || "Tolong analisis lampiran berikut." }, ...attachmentParts] : prompt;
     const nextMessages: ChatMessage[] = [...chatMessages, { role: "user", content: userContent }];
