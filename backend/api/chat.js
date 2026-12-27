@@ -128,7 +128,32 @@ module.exports = async function handler(req, res) {
     }
 
     const maxTokens = Math.min(Math.max(Number(body.max_tokens) || 1024, 1), 4096);
-    const response = await sendProviderRequest(provider, model, messages, maxTokens);
+    const requestBody = { model, messages, max_tokens: maxTokens };
+    if (body.web_search || body.deep_research) {
+      if (provider !== "openrouter") {
+        return res.status(400).json({ error: "Web Search dan Deep Research saat ini tersedia untuk model OpenRouter. Pilih model OpenRouter." });
+      }
+      requestBody.tools = [{
+        type: "openrouter:web_search",
+        parameters: body.deep_research
+          ? { engine: "exa", mode: "deep", max_uses: 5, max_total_results: 20, search_context_size: "high" }
+          : { engine: "exa", max_uses: 2, max_total_results: 8, search_context_size: "medium" }
+      }];
+      requestBody.max_tool_calls = body.deep_research ? 8 : 3;
+    }
+    const response = await fetch(config.baseUrl + "/chat/completions", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + config.apiKey,
+        "Content-Type": "application/json",
+        ...(provider === "openrouter" ? {
+          "HTTP-Referer": process.env.NEXORA_SITE_URL || "https://nexora.ai",
+          "X-OpenRouter-Title": "NEXORA AI"
+        } : {})
+      },
+      body: JSON.stringify(requestBody),
+      signal: AbortSignal.timeout(110000)
+    });
     const result = await response.json().catch(() => ({}));
 
     if (!response.ok) {
@@ -145,7 +170,9 @@ module.exports = async function handler(req, res) {
       provider,
       model: result.model || model,
       choices: result.choices || [],
-      usage: result.usage || null
+      usage: result.usage || null,
+      annotations: result.choices?.[0]?.message?.annotations || [],
+      webSearchRequests: result.usage?.server_tool_use_details?.web_search_requests || 0
     });
   } catch (error) {
     console.error("NEXORA chat error:", error?.message || error);
