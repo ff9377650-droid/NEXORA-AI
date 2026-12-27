@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent, type ChangeEvent } from "react";
 import {
   Activity, ArrowUpRight, Clock3, Cpu, Home, Library,
   MessageSquare, Plus, Search, Settings, ShieldCheck, User,
@@ -42,8 +42,60 @@ export default function HomePage() {
   const [mobileMenu, setMobileMenu] = useState(false);
   const [libraryTab, setLibraryTab] = useState<"news" | "weather">("news");
   const [authSubmitting, setAuthSubmitting] = useState(false);
+  const [profileImage, setProfileImage] = useState("");
+  const [preferredLanguage, setPreferredLanguage] = useState("id");
+
+  const handleProfileImageChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+      setNotice("Pilih file gambar yang valid.");
+      return;
+    }
+
+    if (file.size > 1024 * 1024) {
+      setNotice("Ukuran foto maksimal 1 MB.");
+      event.target.value = "";
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = typeof reader.result === "string" ? reader.result : "";
+      try {
+        localStorage.setItem("nexora-profile-image", result);
+        setProfileImage(result);
+        setNotice("Foto profil berhasil diperbarui.");
+      } catch {
+        setNotice("Penyimpanan penuh. Gunakan foto yang lebih kecil.");
+      }
+    };
+    reader.readAsDataURL(file);
+    event.target.value = "";
+  };
+
+  const handleLanguageChange = (event: ChangeEvent<HTMLSelectElement>) => {
+    const value = event.target.value;
+    setPreferredLanguage(value);
+    try {
+      localStorage.setItem("nexora-language", value);
+      setNotice("Preferensi bahasa berhasil disimpan.");
+    } catch {
+      setNotice("Preferensi bahasa tidak dapat disimpan.");
+    }
+  };
+
 
   useEffect(() => {
+    try {
+      setProfileImage(localStorage.getItem("nexora-profile-image") || "");
+      setPreferredLanguage(localStorage.getItem("nexora-language") || "id");
+    } catch {
+      setProfileImage("");
+      setPreferredLanguage("id");
+    }
+
     const timer = setTimeout(() => setLoading(false), 1800);
 
     const savedModel = localStorage.getItem("nexora-model");
@@ -495,7 +547,18 @@ export default function HomePage() {
           {section === "Profil" && (
             <div className="content-card">
               <div className="page-heading"><div><span className="eyebrow">ACCOUNT</span><h1>Profile</h1><p>Your local preview account information.</p></div></div>
-              <div className="profile-panel"><div className="profile-avatar">{name.charAt(0).toUpperCase()}</div><h2>{name}</h2><p>{email}</p><span className="profile-tag">PREVIEW ACCOUNT</span></div>
+              <div className="profile-panel">
+                <div className="profile-avatar">
+                  {profileImage ? <img src={profileImage} alt="Foto profil" /> : name.charAt(0).toUpperCase()}
+                </div>
+                <h2>{name}</h2>
+                <p>{email}</p>
+                <label className="profile-upload">
+                  Unggah / Ganti Foto Profil
+                  <input type="file" accept="image/*" onChange={handleProfileImageChange} />
+                </label>
+                <span className="profile-tag">NEXORA ACCOUNT</span>
+              </div>
             </div>
           )}
 
@@ -504,14 +567,39 @@ export default function HomePage() {
               <div className="page-heading"><div><span className="eyebrow">PREFERENCES</span><h1>Settings</h1><p>Application information and preferences.</p></div></div>
               <div className="settings-row"><div><strong>Application theme</strong><small>Light neumorphism interface</small></div><span>LIGHT</span></div>
               <div className="settings-row"><div><strong>Local session</strong><small>Login preview stored on this device</small></div><span>ACTIVE</span></div>
-              <div className="settings-row"><div><strong>AI integration</strong><small>Not connected yet</small></div><span>DISABLED</span></div>
+              <div className="settings-row">
+                  <div><strong>Application language</strong><small>Choose your preferred language</small></div>
+                  <select className="language-select" value={preferredLanguage} onChange={handleLanguageChange}>
+                    <option value="id">Bahasa Indonesia</option>
+                    <option value="en">English</option>
+                    <option value="ms">Bahasa Melayu</option>
+                    <option value="ar">العربية</option>
+                    <option value="zh">中文</option>
+                    <option value="ja">日本語</option>
+                    <option value="ko">한국어</option>
+                    <option value="hi">हिन्दी</option>
+                    <option value="fr">Français</option>
+                    <option value="de">Deutsch</option>
+                    <option value="es">Español</option>
+                    <option value="pt">Português</option>
+                    <option value="ru">Русский</option>
+                    <option value="th">ไทย</option>
+                    <option value="vi">Tiếng Việt</option>
+                    <option value="tr">Türkçe</option>
+                  </select>
+                </div>
+                <div className="settings-row"><div><strong>AI integration</strong><small>Connected through NEXORA API</small></div><span>ACTIVE</span></div>
             </div>
           )}
 
           {section === "Developer" && (
             <div className="content-card">
               <div className="page-heading"><div><span className="eyebrow">APPLICATION INFORMATION</span><h1>Developer</h1><p>About this application.</p></div></div>
-              <div className="developer-panel"><div className="developer-logo">N</div><h2>NEXORA-ONE AI</h2><p>Developed by NEXORA Development</p>
+              <div className="developer-panel">
+                <img className="developer-photo" src="/images/developer-angx.jpeg" alt="AngX Code - Developer" />
+                <h2>AngX Code</h2>
+                <p>Creator &amp; Developer of NEXORA-ONE AI</p>
+                <div className="developer-divider"></div>
                 <div className="settings-row"><strong>Version</strong><span>1.0.0</span></div>
                 <div className="settings-row"><strong>Package ID</strong><span>com.nexora.oneai</span></div>
                 <div className="settings-row"><strong>Platform</strong><span>Android</span></div>

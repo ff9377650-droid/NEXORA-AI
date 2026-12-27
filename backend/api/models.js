@@ -61,6 +61,7 @@ async function loadProviderModels(provider, config) {
       provider,
       providerName: config.label,
       name: item.name || item.id,
+      created: item.created || null,
       description: item.description || "",
       contextLength: item.context_length || null,
       pricing: item.pricing || null,

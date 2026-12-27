@@ -1636,3 +1636,324 @@ input:focus-visible {
     padding: 10px 12px;
   }
 }
+
+/* =========================================
+   NEXORA ONE - PREMIUM RESPONSIVE COMPONENTS
+========================================= */
+
+/* AUTH TRANSITIONS */
+.login-card {
+  animation: nexoraAuthEnter .55s cubic-bezier(.2,.8,.2,1) both;
+  will-change: opacity, transform;
+}
+
+.login-card form {
+  animation: nexoraFormEnter .4s ease both;
+}
+
+.form-heading h2 {
+  transition: color .25s ease, transform .3s ease;
+}
+
+@keyframes nexoraAuthEnter {
+  from { opacity: 0; transform: translateY(22px) scale(.975); filter: blur(5px); }
+  to { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+}
+
+@keyframes nexoraFormEnter {
+  from { opacity: 0; transform: translateY(9px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* AI MODEL PANEL */
+.nx-model-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  margin-bottom: 12px;
+}
+
+.nx-model-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  gap: 9px;
+  max-height: 390px;
+  overflow-y: auto;
+  padding: 2px 4px 8px 2px;
+  scrollbar-width: thin;
+}
+
+.nx-model-card {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 12px;
+  border: 1px solid var(--border, #29334b);
+  border-radius: 13px;
+  background: var(--surface, #151d30);
+  transition: border-color .2s ease, background .2s ease, transform .2s ease;
+}
+
+.nx-model-card:hover {
+  transform: translateY(-2px);
+}
+
+.nx-model-card.nx-model-active {
+  border-color: #7188ff;
+  background: rgba(91, 112, 220, .12);
+}
+
+.nx-model-dot {
+  flex: 0 0 8px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #25c98a;
+  box-shadow: 0 0 9px #25c98a70;
+}
+
+.nx-model-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.nx-model-info > * {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nx-model-description {
+  font-size: 11px;
+  opacity: .65;
+}
+
+.nx-active-label {
+  flex: 0 0 auto;
+  color: #35d49a;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .8px;
+}
+
+/* NEWS */
+.nx-news-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 13px;
+}
+
+.nx-news-card {
+  min-width: 0;
+  padding: 15px;
+  border: 1px solid var(--border, #29334b);
+  border-radius: 15px;
+  background: var(--surface, #151d30);
+  transition: transform .2s ease, border-color .2s ease;
+}
+
+.nx-news-card:hover {
+  transform: translateY(-2px);
+  border-color: #667de8;
+}
+
+.nx-news-body {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.nx-news-source {
+  font-size: 10px;
+  letter-spacing: .7px;
+  opacity: .65;
+}
+
+.nx-news-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+  font-size: 11px;
+}
+
+/* WEATHER */
+.nx-weather-search {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+}
+
+.nx-weather-search input {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.nx-weather-place {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.nx-weather-main {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 18px;
+  border: 1px solid var(--border, #29334b);
+  border-radius: 16px;
+  background: var(--surface, #151d30);
+}
+
+.nx-weather-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.nx-weather-metrics > * {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--border, #29334b);
+  border-radius: 12px;
+  background: var(--surface, #151d30);
+}
+
+/* MOBILE */
+@media (max-width: 600px) {
+  .login-panel {
+    padding: 22px 16px;
+  }
+
+  .login-card {
+    max-width: 100%;
+  }
+
+  .form-heading {
+    margin-bottom: 25px;
+  }
+
+  .form-heading h2 {
+    font-size: 27px;
+  }
+
+  .login-card input:not([type="checkbox"]) {
+    height: 48px;
+  }
+
+  .nx-model-list {
+    grid-template-columns: minmax(0, 1fr);
+    max-height: 310px;
+    gap: 7px;
+  }
+
+  .nx-model-card {
+    padding: 10px;
+  }
+
+  .nx-news-list {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .nx-news-card {
+    padding: 13px;
+  }
+
+  .nx-weather-main {
+    padding: 14px;
+  }
+
+  .nx-weather-metrics {
+    gap: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .login-card,
+  .login-card form {
+    animation: none !important;
+  }
+
+  .nx-model-card,
+  .nx-news-card {
+    transition: none;
+  }
+}
+
+
+/* ANGX CODE DEVELOPER PHOTO */
+.developer-photo {
+  display: block;
+  width: 170px;
+  height: 170px;
+  object-fit: cover;
+  border-radius: 28px;
+  margin: 8px auto 22px;
+  border: 4px solid #ffffff;
+  box-shadow: 0 12px 35px rgba(45, 65, 95, 0.18);
+  animation: angxDeveloperMotion 4s ease-in-out infinite;
+}
+
+@keyframes angxDeveloperMotion {
+  0%, 100% {
+    transform: translateY(0) rotate(-1deg);
+    box-shadow: 0 12px 35px rgba(45, 65, 95, 0.18);
+  }
+  50% {
+    transform: translateY(-9px) rotate(1deg);
+    box-shadow: 0 20px 42px rgba(45, 65, 95, 0.25);
+  }
+}
+
+.developer-divider {
+  width: 55px;
+  height: 3px;
+  border-radius: 5px;
+  background: #7898c1;
+  margin: 20px auto;
+}
+
+.profile-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+}
+
+.profile-upload {
+  display: inline-flex;
+  margin: 16px auto;
+  padding: 11px 18px;
+  border-radius: 12px;
+  background: #e8eef7;
+  color: #365d8c;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.profile-upload input {
+  display: none;
+}
+
+.language-select {
+  max-width: 180px;
+  padding: 10px;
+  border: 1px solid #dce4ef;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #34445b;
+  font: inherit;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .developer-photo {
+    animation: none;
+  }
+}
