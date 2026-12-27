@@ -192,7 +192,7 @@ export function NewsPanel() {
   }, []);
 
   return (
-    <section className="nx-feature">
+    <section className="nx-feature nx-weather-panel">
       <div className="nx-heading">
         <div>
           <span className="nx-eyebrow">INFORMATION CENTER</span>
