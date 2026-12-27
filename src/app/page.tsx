@@ -277,7 +277,7 @@ export default function HomePage() {
     const files = Array.from(event.target.files || []);
     const accepted: ChatAttachment[] = [];
     for (const file of files) {
-      if (file.size > 4 * 1024 * 1024) { setNotice("File " + file.name + " melebihi batas 4 MB."); continue; }
+      if (file.size > (file.type.startsWith("image/") ? 1500 * 1024 : 4 * 1024 * 1024)) { setNotice("File " + file.name + " melebihi batas ukuran yang diizinkan (gambar 1,5 MB; dokumen 4 MB)."); continue; }
       const isImage = file.type.startsWith("image/");
       const isText = file.type.startsWith("text/") || /\\.(txt|md|csv|json)$/i.test(file.name);
       if (!isImage && !isText) { setNotice("Format " + file.name + " belum didukung. Gunakan gambar atau TXT, MD, CSV, JSON."); continue; }
@@ -584,7 +584,7 @@ export default function HomePage() {
                                }}
                              />
                 {chatMessages.length === 0 && <div className="chat-welcome"><div className="chat-mark">N</div><h2>{tr("Ruang kerja Anda dimulai di sini.", "Your workspace starts here.")}</h2><p>{tr("Pilih model AI dan mulai percakapan dengan NEXORA.", "Choose an AI model and start a conversation with NEXORA.")}</p></div>}
-                {chatMessages.map((item, i) => <div className={`local-message ${item.role === "assistant" ? "assistant-message" : "user-message"}`} key={i}><strong>{item.role === "assistant" ? "NEXORA AI" : "YOU"}</strong><p>{item.content}</p></div>)}
+                {chatMessages.map((item, i) => <div className={`local-message ${item.role === "assistant" ? "assistant-message" : "user-message"}`} key={i}><strong>{item.role === "assistant" ? "NEXORA AI" : "YOU"}</strong>{typeof item.content === "string" ? <p>{item.content}</p> : item.content.map((part, index) => part.type === "text" ? <p key={index}>{part.text}</p> : <img className="chat-attachment-image" key={index} src={part.image_url.url} alt="Lampiran chat" />)}</div>)}
                 {notice && <p className="notice">{notice}</p>}
                 {attachments.length > 0 && <div className="chat-attachment-list">{attachments.map(file => <div className="chat-attachment-chip" key={file.id}>{file.dataUrl ? <ImagePlus size={15} /> : <FileText size={15} />}<span>{file.name}</span><button type="button" aria-label="Hapus lampiran" onClick={() => setAttachments(items => items.filter(item => item.id !== file.id))}><X size={14} /></button></div>)}</div>}
                 <form className="chat-input chat-input-enhanced" onSubmit={sendMessage}>
