@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useState, type FormEvent, type ChangeEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ChangeEvent } from "react";
 import {
   Activity, ArrowUpRight, Clock3, Cpu, Disc3, Home, Library,
   MessageSquare, Plus, Search, Settings, ShieldCheck, User,
-  Info, LogOut, Menu, X
+  Info, LogOut, Menu, X, Paperclip, ImagePlus, FileText, Globe, SearchCheck, Plug, Sparkles
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { NoxaMusicPanel } from "@/components/noxa-music";
@@ -12,7 +12,9 @@ import { ModelPanel, NewsPanel, WeatherPanel, type NexoraModel } from "@/compone
 
 type Section = "Noxa Music" | "Dashboard" | "AI Workspace" | "Riwayat Chat" | "Library" | "Profil" | "Pengaturan" | "Developer";
 type AIModel = { id: string; model: string; provider: string; providerName: string; name: string; contextLength?: number | null; pricing?: unknown };
-type ChatMessage = { role: "user" | "assistant"; content: string };
+type ChatContentPart = { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } };
+type ChatMessage = { role: "user" | "assistant"; content: string | ChatContentPart[] };
+type ChatAttachment = { id: string; name: string; type: string; dataUrl?: string; text?: string; size: number };
 type ChatSession = { id: string; title: string; messages: ChatMessage[]; modelId: string; updatedAt: number };
 
 const navigation = [
@@ -36,6 +38,9 @@ export default function HomePage() {
   const [name, setName] = useState("NEXORA User");
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
+  const [showComposerMenu, setShowComposerMenu] = useState(false);
+  const [attachments, setAttachments] = useState<ChatAttachment[]>([]);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [selectedModel, setSelectedModel] = useState("bangunweb:");
   const [models, setModels] = useState<AIModel[]>([]);
   const [modelsLoading, setModelsLoading] = useState(false);
@@ -267,18 +272,61 @@ export default function HomePage() {
     setNotice("");
   }
 
+
+  async function handleChatFiles(event: ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(event.target.files || []);
+    const accepted: ChatAttachment[] = [];
+    for (const file of files) {
+      if (file.size > 4 * 1024 * 1024) { setNotice("File " + file.name + " melebihi batas 4 MB."); continue; }
+      const isImage = file.type.startsWith("image/");
+      const isText = file.type.startsWith("text/") || /\\.(txt|md|csv|json)$/i.test(file.name);
+      if (!isImage && !isText) { setNotice("Format " + file.name + " belum didukung. Gunakan gambar atau TXT, MD, CSV, JSON."); continue; }
+      try {
+        const value = isText ? await file.text() : await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result || ""));
+          reader.onerror = () => reject(new Error("File tidak dapat dibaca."));
+          reader.readAsDataURL(file);
+        });
+        accepted.push({ id: String(Date.now()) + "-" + Math.random().toString(36).slice(2), name: file.name, type: file.type || (isText ? "text/plain" : "image/*"), size: file.size, ...(isImage ? { dataUrl: value } : { text: value.slice(0, 30000) }) });
+      } catch { setNotice("Gagal membaca file " + file.name + "."); }
+    }
+    if (accepted.length) { setAttachments(current => [...current, ...accepted].slice(0, 5)); setNotice(""); }
+    event.target.value = "";
+    setShowComposerMenu(false);
+  }
+
+  const chooseComposerTool = (tool: string) => {
+    setShowComposerMenu(false);
+    if (tool === "upload") { fileInputRef.current?.click(); return; }
+    const messages: Record<string, string> = {
+      image: "Generate Image belum terhubung ke layanan pembuat gambar.",
+      hd: "HD Image memerlukan layanan image generation dan upscaling.",
+      plugin: "Plugin belum dikonfigurasi. Hubungkan layanan plugin terlebih dahulu.",
+      web: "Pencarian Web belum terhubung ke penyedia pencarian di backend.",
+      research: "Riset Lebih Dalam memerlukan layanan pencarian web dan pipeline riset."
+    };
+    setNotice(messages[tool] || "Fitur belum tersedia.");
+  };
+
   async function sendMessage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const prompt = message.trim();
-    if (!prompt || sending) return;
+    if ((!prompt && attachments.length === 0) || sending) return;
     if (!selectedModel || !selectedModel.includes(":")) {
       setNotice("Pilih model AI terlebih dahulu.");
       return;
     }
 
-    const nextMessages: ChatMessage[] = [...chatMessages, { role: "user", content: prompt }];
+    const attachmentParts: ChatContentPart[] = attachments.flatMap(file => {
+      if (file.dataUrl) return [{ type: "image_url" as const, image_url: { url: file.dataUrl } }];
+      return file.text ? [{ type: "text" as const, text: "\n\nFile " + file.name + ":\n" + file.text }] : [];
+    });
+    const userContent: string | ChatContentPart[] = attachmentParts.length ? [{ type: "text", text: prompt || "Tolong analisis lampiran berikut." }, ...attachmentParts] : prompt;
+    const nextMessages: ChatMessage[] = [...chatMessages, { role: "user", content: userContent }];
     setChatMessages(nextMessages);
     setMessage("");
+    setAttachments([]);
     setSending(true);
     setNotice("");
 
@@ -538,9 +586,22 @@ export default function HomePage() {
                 {chatMessages.length === 0 && <div className="chat-welcome"><div className="chat-mark">N</div><h2>{tr("Ruang kerja Anda dimulai di sini.", "Your workspace starts here.")}</h2><p>{tr("Pilih model AI dan mulai percakapan dengan NEXORA.", "Choose an AI model and start a conversation with NEXORA.")}</p></div>}
                 {chatMessages.map((item, i) => <div className={`local-message ${item.role === "assistant" ? "assistant-message" : "user-message"}`} key={i}><strong>{item.role === "assistant" ? "NEXORA AI" : "YOU"}</strong><p>{item.content}</p></div>)}
                 {notice && <p className="notice">{notice}</p>}
-                <form className="chat-input" onSubmit={sendMessage}>
+                {attachments.length > 0 && <div className="chat-attachment-list">{attachments.map(file => <div className="chat-attachment-chip" key={file.id}>{file.dataUrl ? <ImagePlus size={15} /> : <FileText size={15} />}<span>{file.name}</span><button type="button" aria-label="Hapus lampiran" onClick={() => setAttachments(items => items.filter(item => item.id !== file.id))}><X size={14} /></button></div>)}</div>}
+                <form className="chat-input chat-input-enhanced" onSubmit={sendMessage}>
+                  <div className="chat-plus-wrap">
+                    <button className="chat-plus-button" type="button" aria-label="Buka menu lampiran dan alat" aria-expanded={showComposerMenu} onClick={() => setShowComposerMenu(open => !open)}><Plus size={21} /></button>
+                    {showComposerMenu && <div className="chat-tools-popover">
+                      <button type="button" onClick={() => chooseComposerTool("upload")}><Paperclip size={17} /><span><strong>Unggah foto &amp; file</strong><small>Gambar, TXT, MD, CSV, JSON</small></span></button>
+                      <button type="button" onClick={() => chooseComposerTool("image")}><ImagePlus size={17} /><span><strong>Generate Image</strong><small>Buat gambar dengan AI</small></span></button>
+                      <button type="button" onClick={() => chooseComposerTool("hd")}><Sparkles size={17} /><span><strong>HD Image</strong><small>Gambar resolusi tinggi</small></span></button>
+                      <button type="button" onClick={() => chooseComposerTool("plugin")}><Plug size={17} /><span><strong>Plugin</strong><small>Integrasi layanan tambahan</small></span></button>
+                      <button type="button" onClick={() => chooseComposerTool("web")}><Globe size={17} /><span><strong>Pencarian Web</strong><small>Cari informasi terbaru</small></span></button>
+                      <button type="button" onClick={() => chooseComposerTool("research")}><SearchCheck size={17} /><span><strong>Riset Lebih Dalam</strong><small>Analisis dan rangkuman mendalam</small></span></button>
+                    </div>}
+                  </div>
+                  <input ref={fileInputRef} className="chat-file-input" type="file" accept="image/*,.txt,.md,.csv,.json,text/plain,text/markdown,text/csv,application/json" multiple onChange={handleChatFiles} />
                   <input value={message} onChange={e => setMessage(e.target.value)} placeholder={tr("Tulis pesan...", "Write a message...")} disabled={sending} />
-                  <button type="submit" disabled={sending || !message.trim()}><ArrowUpRight size={19} /></button>
+                  <button type="submit" disabled={sending || (!message.trim() && attachments.length === 0)}><ArrowUpRight size={19} /></button>
                 </form>
                 <small className="preview-caption">{sending ? "NEXORA SEDANG MENYIAPKAN JAWABAN..." : "AI GATEWAY · BANGUNWEB / OPENROUTER / GROQ"}</small>
               </div>
