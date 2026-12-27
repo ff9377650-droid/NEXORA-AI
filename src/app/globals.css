@@ -1957,3 +1957,37 @@ input:focus-visible {
     animation: none;
   }
 }
+
+/* RESPONSIVE NEWS IMAGE */
+.nx-news-card {
+  min-width: 0;
+  overflow: hidden;
+  padding: 0;
+}
+
+.nx-news-card > img {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  object-position: center;
+}
+
+.nx-news-body {
+  min-width: 0;
+  padding: 14px 15px 15px;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 600px) {
+  .nx-news-card > img {
+    aspect-ratio: 16 / 9;
+    width: 100%;
+  }
+
+  .nx-news-body {
+    padding: 12px;
+  }
+}

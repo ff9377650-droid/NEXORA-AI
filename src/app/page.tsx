@@ -338,7 +338,7 @@ export default function HomePage() {
           </div>
 
           <div className="login-panel">
-            <div className="login-card">
+            <div className="login-card" key={mode}>
               <div className="mobile-brand">
                 <div className="mini-symbol">N</div>
                 NEXORA-ONE AI
