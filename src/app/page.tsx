@@ -564,7 +564,7 @@ export default function HomePage() {
       available = Array.isArray(catalog.models) ? catalog.models : [];
       setImageModels(available);
     }
-    const selectedImageModel = available.find((item: ImageModel) => (item.outputModalities || []).some((value: string) => value.toLowerCase() === "image")) || available[0];
+    const selectedImageModel = available.find((item: ImageModel) => (item.outputModalities || []).some((value: string) => value.toLowerCase() === "image"));
     if (!selectedImageModel) throw new Error("Model gambar belum tersedia. Periksa koneksi OpenRouter dan katalog model gambar.");
     const base = (process.env.NEXT_PUBLIC_NEXORA_API_URL || "https://nexora-backend-mocha.vercel.app").replace(/\/$/, "");
     const imageResponse = await fetch(base + "/api/generate-image", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + accessToken }, body: JSON.stringify({ model: selectedImageModel.id, prompt, resolution: "1K" }) });
@@ -606,13 +606,30 @@ export default function HomePage() {
       if (sessionError || !sessionData.session?.access_token) {
         throw new Error("Sesi login tidak ditemukan. Silakan login kembali.");
       }
+      const wantsImage = /(?:buatkan|buat|bikin|hasilkan|generate|create|draw|gambar(?:kan)?)\\s+(?:kan\\s+)?(?:sebuah\\s+)?(?:gambar|image|ilustrasi|ilustration|foto|poster|wallpaper)|(?:gambar|image)\\s+(?:tentang|dari|berupa)/i.test(prompt);
+      if (wantsImage) {
+        const imageMessage = await executeAssistantImageAction(JSON.stringify({ action: "dalle.text2im", action_input: { prompt } }), sessionData.session.access_token);
+        if (!imageMessage) throw new Error("Permintaan gambar tidak dapat diproses.");
+        const completed: ChatMessage[] = [...nextMessages, imageMessage];
+        setChatMessages(completed);
+        const sessionId = activeChatId || `chat-${Date.now()}`;
+        const existing = chats.find(chat => chat.id === sessionId);
+        const updatedSession: ChatSession = { id: sessionId, title: existing?.title || prompt.slice(0, 72), messages: completed, modelId: selectedModel, updatedAt: Date.now() };
+        const updated = [updatedSession, ...chats.filter(chat => chat.id !== sessionId)].sort((x, y) => y.updatedAt - x.updatedAt);
+        setActiveChatId(sessionId);
+        setChats(updated);
+        localStorage.setItem("nexora-chat-sessions", JSON.stringify(updated));
+        localStorage.setItem("nexora-chats", JSON.stringify(updated.map(chat => chat.title)));
+        localStorage.setItem("nexora-chat-messages", JSON.stringify(completed));
+        return;
+      }
       const response = await fetch(`${apiBase}/api/chat`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${sessionData.session.access_token}`
         },
-        body: JSON.stringify({ model: selectedModel, messages: nextMessages.slice(-40), max_tokens: webMode === "research" ? 4096 : 2048, web_search: webMode !== "off", deep_research: webMode === "research" })
+        body: JSON.stringify({ model: selectedModel, messages: nextMessages.slice(-40).map(item => item.role === "assistant" && Array.isArray(item.content) ? { ...item, content: item.content.filter(part => part.type === "text").map(part => part.text).join("\\n") || "[Gambar atau lampiran telah dikirim pada balasan sebelumnya]" } : item), max_tokens: webMode === "research" ? 4096 : 2048, web_search: webMode !== "off", deep_research: webMode === "research" })
       });
       const payload = await response.json();
       if (response.status === 402 || payload.code === "INSUFFICIENT_TOKENS") {
