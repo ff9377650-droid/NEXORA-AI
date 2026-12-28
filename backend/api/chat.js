@@ -185,16 +185,21 @@ module.exports = async function handler(req, res) {
     });
     const result = await response.json().catch(() => ({}));
 
-    if (!response.ok) {
-      console.error(`${provider} provider error:`, response.status, result?.error?.message || "");
-      return res.status(response.status >= 500 ? 502 : response.status).json({
-        error: result?.error?.message || `${config.label} request failed`, provider
+    if (!response.ok || result?.error) {
+      const providerMessage = result?.error?.message || result?.message || `${config.label} request failed`;
+      console.error(`${provider} provider error:`, response.status, providerMessage);
+      return res.status(response.status >= 500 || response.status === 200 ? 502 : response.status).json({
+        error: providerMessage, provider, code: "PROVIDER_FAILED", tokenCharged: false
       });
     }
 
-    const answer = result.choices?.[0]?.message?.content;
-    if (typeof answer !== "string" || !answer.trim()) {
-      return res.status(502).json({ error: "Provider tidak mengembalikan jawaban yang dapat digunakan." });
+    const choice = result.choices?.[0];
+    const answer = choice?.message?.content;
+    if (choice?.finish_reason === "content_filter" || typeof answer !== "string" || !answer.trim()) {
+      return res.status(502).json({
+        error: "Provider gagal menghasilkan jawaban yang dapat digunakan. Token tidak dipotong.",
+        provider, code: "NO_USABLE_ANSWER", tokenCharged: false
+      });
     }
 
     const estimate = estimateUsage(result.usage, provider);
