@@ -27,7 +27,10 @@ const tokenPackages = [
   { id: "p100000", price: 100000, tokens: 80000000 }
 ] as const;
 
-const formatRupiah = (value: number) => new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(value);\nconst formatTokens = (value: number) => new Intl.NumberFormat("id-ID").format(value);\n\nconst navigation = [
+const formatRupiah = (value: number) => new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(value);
+const formatTokens = (value: number) => new Intl.NumberFormat("id-ID").format(value);
+
+const navigation = [
   { name: "Dashboard", icon: Home },
   { name: "Noxa Music", icon: Disc3 },
   { name: "AI Workspace", icon: MessageSquare },
@@ -71,7 +74,9 @@ export default function HomePage() {
   const [profileImage, setProfileImage] = useState("");
   const [preferredLanguage, setPreferredLanguage] = useState("id");
   const [tokenBalance] = useState(0);
-  const [showTokenLimitModal, setShowTokenLimitModal] = useState(false);\n  const [selectedPackageId, setSelectedPackageId] = useState<string>("p25000");\n  const [topupOrderId, setTopupOrderId] = useState("");
+  const [showTokenLimitModal, setShowTokenLimitModal] = useState(false);
+  const [selectedPackageId, setSelectedPackageId] = useState<string>("p25000");
+  const [topupOrderId, setTopupOrderId] = useState("");
   const isId = preferredLanguage === "id";
   const tr = (id: string, en: string) => isId ? id : en;
 
