@@ -10,7 +10,7 @@ import { supabase } from "@/lib/supabase";
 import { NoxaMusicPanel } from "@/components/noxa-music";
 import { ModelPanel, NewsPanel, WeatherPanel, type NexoraModel } from "@/components/nexora-features";
 
-type Section = "Noxa Music" | "Dashboard" | "AI Workspace" | "Riwayat Chat" | "Library" | "Profil" | "Pengaturan" | "Developer" | "Saldo Token" | "Top Up" | "Pembayaran";
+type Section = "Noxa Music" | "Dashboard" | "AI Workspace" | "Riwayat Chat" | "Library" | "Profil" | "Pengaturan" | "Developer" | "Saldo Token" | "Top Up" | "Pembayaran" | "Admin";
 type AIModel = { id: string; model: string; provider: string; providerName: string; name: string; contextLength?: number | null; pricing?: unknown };
 type ChatContentPart = { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } };
 type ChatMessage = { role: "user" | "assistant"; content: string | ChatContentPart[] };
@@ -73,12 +73,117 @@ export default function HomePage() {
   const [authSubmitting, setAuthSubmitting] = useState(false);
   const [profileImage, setProfileImage] = useState("");
   const [preferredLanguage, setPreferredLanguage] = useState("id");
-  const [tokenBalance] = useState(0);
+  const [tokenBalance, setTokenBalance] = useState(0);
+  const [accountRole, setAccountRole] = useState("user");
+  const [walletOrders, setWalletOrders] = useState<any[]>([]);
+  const [activeOrder, setActiveOrder] = useState<any>(null);
+  const [paymentNow, setPaymentNow] = useState(Date.now());
+  const paymentProofRef = useRef<HTMLInputElement>(null);
+  const [proofBusy, setProofBusy] = useState(false);
+  const [adminData, setAdminData] = useState<any>({ orders: [], users: [], proofUrls: {} });
+  const [adminBusy, setAdminBusy] = useState(false);
+  const [reviewTokens, setReviewTokens] = useState<Record<string,string>>({});
+  const [reviewNotes, setReviewNotes] = useState<Record<string,string>>({});
   const [showTokenLimitModal, setShowTokenLimitModal] = useState(false);
   const [selectedPackageId, setSelectedPackageId] = useState<string>("p25000");
   const [topupOrderId, setTopupOrderId] = useState("");
   const isId = preferredLanguage === "id";
   const tr = (id: string, en: string) => isId ? id : en;
+
+  async function walletRequest(action: string, method: "GET" | "POST" = "GET", body?: Record<string, unknown>) {
+    const { data } = await supabase.auth.getSession();
+    const token = data.session?.access_token;
+    if (!token) throw new Error("Sesi login tidak ditemukan.");
+    const base = (process.env.NEXT_PUBLIC_NEXORA_API_URL || "https://nexora-backend-mocha.vercel.app").replace(/\/$/, "");
+    const response = await fetch(base + "/api/wallet?action=" + action, {
+      method, headers: { Authorization: "Bearer " + token, ...(body ? { "Content-Type": "application/json" } : {}) },
+      ...(body ? { body: JSON.stringify(body) } : {})
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || "Permintaan wallet gagal.");
+    return result;
+  }
+
+  async function refreshWallet() {
+    try {
+      const result = await walletRequest("wallet");
+      setTokenBalance(Number(result.tokenBalance || 0));
+      setWalletOrders(result.orders || []);
+      setActiveOrder((result.orders || []).find((order: any) => order.status === "pending") || null);
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Saldo gagal dimuat."); }
+  }
+
+  async function startTopupPayment() {
+    try {
+      setNotice("Membuat pesanan pembayaran...");
+      const result = await walletRequest("create-order", "POST", { packageId: selectedPackageId });
+      setActiveOrder(result.order);
+      setTopupOrderId(result.order.order_code);
+      setSection("Pembayaran");
+      setNotice("");
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Pesanan gagal dibuat."); }
+  }
+
+  async function submitPaymentProof(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (!file || !activeOrder || proofBusy) return;
+    if (!["image/jpeg","image/png","image/webp","application/pdf"].includes(file.type) || file.size > 5 * 1024 * 1024) {
+      setNotice("Bukti harus JPG, PNG, WEBP, atau PDF dengan ukuran maksimal 5 MB.");
+      event.target.value = ""; return;
+    }
+    setProofBusy(true); setNotice("");
+    try {
+      const { data } = await supabase.auth.getSession();
+      const uid = data.session?.user.id;
+      if (!uid) throw new Error("Sesi login tidak ditemukan.");
+      const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";
+      const path = uid + "/" + activeOrder.id + "/" + Date.now() + "." + ext;
+      const { error: uploadError } = await supabase.storage.from("nexora-payment-proofs").upload(path, file, { upsert: false, contentType: file.type });
+      if (uploadError) throw uploadError;
+      await walletRequest("submit-proof", "POST", { orderId: activeOrder.id, storagePath: path });
+      setNotice("Bukti pembayaran berhasil dikirim. Menunggu verifikasi admin.");
+      await refreshWallet();
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Bukti pembayaran gagal dikirim."); }
+    finally { setProofBusy(false); event.target.value = ""; }
+  }
+
+  async function loadAdminDashboard() {
+    setAdminBusy(true);
+    try { setAdminData(await walletRequest("admin")); }
+    catch (error) { setNotice(error instanceof Error ? error.message : "Dashboard admin gagal dimuat."); }
+    finally { setAdminBusy(false); }
+  }
+
+  async function reviewTopup(orderId: string, status: "approved" | "rejected") {
+    try {
+      const raw = reviewTokens[orderId] || "";
+      if (status === "approved" && raw && (!Number.isSafeInteger(Number(raw)) || Number(raw) <= 0)) {
+        setNotice("Jumlah token harus berupa angka positif."); return;
+      }
+      await walletRequest("review", "POST", { orderId, status, tokens: status === "approved" && raw ? Number(raw) : null, note: reviewNotes[orderId] || "" });
+      setNotice(status === "approved" ? "Pembayaran disetujui dan token ditambahkan." : "Pembayaran ditolak.");
+      await loadAdminDashboard();
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Verifikasi gagal."); }
+  }
+
+  useEffect(() => {
+    if (!loggedIn) return;
+    refreshWallet();
+    let cancelled = false;
+    supabase.auth.getSession().then(({ data }) => {
+      const uid = data.session?.user.id;
+      if (!uid) return;
+      supabase.from("nexora_profiles").select("role").eq("user_id", uid).maybeSingle()
+        .then(({ data: profile }) => { if (!cancelled) setAccountRole(profile?.role || "user"); });
+    });
+    return () => { cancelled = true; };
+  }, [loggedIn]);
+
+  useEffect(() => {
+    if (!activeOrder?.expires_at || activeOrder.status !== "pending") return;
+    const timer = setInterval(() => setPaymentNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [activeOrder?.id, activeOrder?.expires_at, activeOrder?.status]);
 
   const handleProfileImageChange = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -772,6 +877,7 @@ export default function HomePage() {
                   Unggah / Ganti Foto Profil
                   <input type="file" accept="image/*" onChange={handleProfileImageChange} />
                 </label>
+                {accountRole === "admin" && <button className="token-primary-button" onClick={() => { setSection("Admin"); loadAdminDashboard(); }}>Buka Admin Dashboard</button>}
                 <span className="profile-tag">NEXORA ACCOUNT</span>
               </div>
             </div>
@@ -781,7 +887,7 @@ export default function HomePage() {
             <div className="content-card token-page">
               <div className="page-heading"><div><span className="eyebrow">NEXORA WALLET</span><h1>Saldo Token</h1><p>Kelola saldo token dan pantau transaksi top up Anda.</p></div></div>
               <div className="token-balance-card"><span>SALDO TERSEDIA</span><strong>{formatTokens(tokenBalance)}</strong><small>Token</small><button onClick={() => setSection("Top Up")}><Plus size={17} /> Top Up Token</button></div>
-              <div className="token-info-note"><strong>Informasi saldo</strong><p>Saldo saat ini ditampilkan sebagai 0 token. Pengisian saldo baru akan aktif setelah sistem pembayaran dan verifikasi transaksi dihubungkan.</p></div>
+              <div className="token-info-note"><strong>Riwayat transaksi</strong><p>Saldo dan status transaksi diperbarui dari server.</p>{walletOrders.map(order => <div key={order.id} className="settings-row"><div><strong>{order.order_code}</strong><small>{formatRupiah(Number(order.amount_idr))} · {order.status}</small></div><span>{order.credited_tokens ? formatTokens(Number(order.credited_tokens)) + " token" : "—"}</span></div>)}</div>
               <button className="token-back-button" onClick={() => setSection("Profil")}><ArrowLeft size={16} /> Kembali ke Profil</button>
             </div>
           )}
@@ -793,7 +899,7 @@ export default function HomePage() {
                 {tokenPackages.map(item => <button type="button" key={item.id} className={selectedPackageId === item.id ? "token-package selected" : "token-package"} onClick={() => setSelectedPackageId(item.id)}><span>{formatRupiah(item.price)}</span><strong>{formatTokens(item.tokens)}</strong><small>Token</small>{selectedPackageId === item.id && <em>Dipilih</em>}</button>)}
               </div>
               <div className="token-order-summary"><span>Paket dipilih</span><strong>{formatRupiah(tokenPackages.find(item => item.id === selectedPackageId)?.price || 25000)}</strong><span>Token diterima</span><strong>{formatTokens(tokenPackages.find(item => item.id === selectedPackageId)?.tokens || 6000000)} token</strong></div>
-              <button className="token-primary-button" onClick={() => { const id = "NX-" + Date.now().toString(36).toUpperCase(); setTopupOrderId(id); setSection("Pembayaran"); }}><CreditCard size={18} /> Lanjut ke Pembayaran</button>
+              <button className="token-primary-button" onClick={startTopupPayment}><CreditCard size={18} /> Lanjut ke Pembayaran</button>
               <button className="token-back-button" onClick={() => setSection("Saldo Token")}><ArrowLeft size={16} /> Kembali ke Saldo</button>
             </div>
           )}
@@ -801,13 +907,25 @@ export default function HomePage() {
           {section === "Pembayaran" && (
             <div className="content-card token-page">
               <div className="page-heading"><div><span className="eyebrow">NEXORA CHECKOUT</span><h1>Pembayaran QRIS</h1><p>Selesaikan pembayaran untuk pesanan top up token Anda.</p></div></div>
-              <div className="qris-placeholder"><CreditCard size={34} /><strong>QRIS belum tersedia</strong><p>Tempat gambar QRIS sudah disiapkan. Gambar QRIS akan ditambahkan setelah data pembayaran resmi tersedia.</p></div>
-              <div className="token-order-summary"><span>Nomor pesanan</span><strong>{topupOrderId || "Belum dibuat"}</strong><span>Nominal pembayaran</span><strong>{formatRupiah(tokenPackages.find(item => item.id === selectedPackageId)?.price || 25000)}</strong><span>Token pesanan</span><strong>{formatTokens(tokenPackages.find(item => item.id === selectedPackageId)?.tokens || 6000000)} token</strong></div>
-              <div className="token-info-note"><strong>Status: Menunggu konfigurasi pembayaran</strong><p>Belum ada QRIS aktif dan saldo tidak akan bertambah hanya dengan membuka halaman ini. Token baru diberikan setelah pembayaran terverifikasi oleh sistem.</p></div>
+              <div className="qris-placeholder"><CreditCard size={34} /><strong>QRIS NEXORA</strong><p>QRIS belum dipasang. Tambahkan gambar QRIS resmi sebelum pembayaran digunakan secara nyata.</p></div>
+              {activeOrder && <div className="token-order-summary"><span>Nomor pesanan</span><strong>{activeOrder.order_code}</strong><span>Nominal pembayaran</span><strong>{formatRupiah(Number(activeOrder.amount_idr))}</strong><span>Token paket</span><strong>{formatTokens(Number(activeOrder.package_tokens))} token</strong><span>Batas pembayaran</span><strong>{new Date(activeOrder.expires_at).toLocaleString("id-ID")}</strong><span>Sisa waktu</span><strong>{Math.max(0,Math.floor((Date.parse(activeOrder.expires_at)-paymentNow)/60000))} menit {Math.max(0,Math.floor((Date.parse(activeOrder.expires_at)-paymentNow)/1000)%60)} detik</strong></div>}
+              {activeOrder?.status === "pending" && Date.parse(activeOrder.expires_at) > paymentNow ? <><input ref={paymentProofRef} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" hidden onChange={submitPaymentProof} /><button className="token-primary-button" disabled={proofBusy} onClick={() => paymentProofRef.current?.click()}>{proofBusy ? "Mengirim bukti..." : "Kirim Bukti Pembayaran"}</button></> : <div className="token-info-note"><strong>{activeOrder?.status === "under_review" ? "Menunggu Verifikasi Admin" : "Waktu pembayaran habis"}</strong><p>{activeOrder?.status === "under_review" ? "Bukti pembayaran sudah diterima. Saldo bertambah setelah admin menyetujui transaksi." : "Pesanan kedaluwarsa. Silakan buat pesanan baru."}</p></div>}
               <button className="token-back-button" onClick={() => setSection("Top Up")}><ArrowLeft size={16} /> Kembali ke Paket</button>
             </div>
           )}
 
+          {section === "Admin" && accountRole === "admin" && (
+            <div className="content-card token-page">
+              <div className="page-heading"><div><span className="eyebrow">NEXORA CONTROL CENTER</span><h1>Admin Dashboard</h1><p>Verifikasi pembayaran dan pantau akun pengguna.</p></div><button className="token-back-button" onClick={loadAdminDashboard} disabled={adminBusy}>{adminBusy ? "Memuat..." : "Muat Ulang"}</button></div>
+              <h2>Verifikasi Pembayaran</h2>
+              {adminData.orders.filter((o:any)=>o.status==="under_review").length===0 && <p className="token-info-note">Belum ada bukti pembayaran yang menunggu verifikasi.</p>}
+              {adminData.orders.filter((o:any)=>o.status==="under_review").map((order:any)=><div className="token-info-note" key={order.id}><strong>{order.order_code} · {formatRupiah(Number(order.amount_idr))}</strong><p>Pengguna: {adminData.users.find((u:any)=>u.id===order.user_id)?.email || order.user_id}</p>{adminData.proofUrls[order.id] && <p><a href={adminData.proofUrls[order.id]} target="_blank" rel="noreferrer">Lihat bukti pembayaran</a></p>}<label>Token yang diberikan (kosong = token paket)<input type="number" min="1" value={reviewTokens[order.id]||""} onChange={e=>setReviewTokens(v=>({...v,[order.id]:e.target.value}))} /></label><label>Catatan admin<input value={reviewNotes[order.id]||""} onChange={e=>setReviewNotes(v=>({...v,[order.id]:e.target.value}))} /></label><div className="admin-review-actions"><button className="token-primary-button" onClick={()=>reviewTopup(order.id,"approved")}>Verifikasi &amp; Tambah Token</button><button className="token-back-button" onClick={()=>reviewTopup(order.id,"rejected")}>Tolak</button></div></div>)}
+              <h2>Pantau Akun Pengguna</h2>
+              <div className="token-info-note">{adminData.users.map((u:any)=><div className="settings-row" key={u.id}><div><strong>{u.email || u.id}</strong><small>Daftar: {u.created_at ? new Date(u.created_at).toLocaleDateString("id-ID") : "-"} · Login terakhir: {u.last_sign_in_at ? new Date(u.last_sign_in_at).toLocaleString("id-ID") : "Belum ada"}</small></div><span>{formatTokens(Number(u.token_balance))} token</span></div>)}</div>
+              <h2>Riwayat Pesanan</h2>
+              {adminData.orders.map((o:any)=><div className="settings-row" key={o.id}><div><strong>{o.order_code}</strong><small>{o.status} · {formatRupiah(Number(o.amount_idr))}</small></div><span>{o.credited_tokens ? formatTokens(Number(o.credited_tokens)) : formatTokens(Number(o.package_tokens))} token</span></div>)}
+            </div>
+          )}
           {section === "Pengaturan" && (
             <div className="content-card">
               <div className="page-heading"><div><span className="eyebrow">{tr("PREFERENSI", "PREFERENCES")}</span><h1>{tr("Pengaturan", "Settings")}</h1><p>{tr("Informasi dan preferensi aplikasi.", "Application information and preferences.")}</p></div></div>
