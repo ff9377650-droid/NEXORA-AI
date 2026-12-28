@@ -39,10 +39,15 @@ module.exports = async function handler(req, res) {
     const catalog = await catalogResponse.json().catch(() => ({}));
     const selected = (catalog.data || []).find(item => item.id === model);
     if (!catalogResponse.ok || !selected) return res.status(400).json({ error: "Selected model is not in the current image generation catalog" });
+    const supported = selected.supported_parameters || {};
+    const requestBody = { model, prompt, response_format: "url" };
+    const resolutionValues = supported.resolution?.values || [];
+    if (resolutionValues.includes(resolution)) requestBody.resolution = resolution;
+    else if (resolutionValues.includes("1K")) requestBody.resolution = "1K";
     const response = await fetch("https://openrouter.ai/api/v1/images", {
       method: "POST",
       headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
-      body: JSON.stringify({ model, prompt, resolution, n: 1 }),
+      body: JSON.stringify(requestBody),
       signal: AbortSignal.timeout(110000)
     });
     const result = await response.json().catch(() => ({}));
