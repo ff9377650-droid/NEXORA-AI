@@ -541,7 +541,13 @@ export default function HomePage() {
         body: JSON.stringify({ model: selectedModel, messages: nextMessages.slice(-40), max_tokens: webMode === "research" ? 4096 : 2048, web_search: webMode !== "off", deep_research: webMode === "research" })
       });
       const payload = await response.json();
+      if (response.status === 402 || payload.code === "INSUFFICIENT_TOKENS") {
+        if (typeof payload.tokenBalance === "number") setTokenBalance(payload.tokenBalance);
+        setShowTokenLimitModal(true);
+        throw new Error(payload.error || "Saldo token tidak mencukupi.");
+      }
       if (!response.ok) throw new Error(payload.error || "Permintaan AI gagal.");
+      if (typeof payload.tokenBalance === "number") setTokenBalance(payload.tokenBalance);
       const answer = payload.choices?.[0]?.message?.content;
       if (typeof answer !== "string" || !answer.trim()) throw new Error("Provider tidak mengembalikan jawaban.");
       const completed: ChatMessage[] = [...nextMessages, { role: "assistant", content: answer }];
