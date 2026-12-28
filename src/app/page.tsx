@@ -610,7 +610,7 @@ export default function HomePage() {
       if (sessionError || !sessionData.session?.access_token) {
         throw new Error("Sesi login tidak ditemukan. Silakan login kembali.");
       }
-      const wantsImage = /(?:buatkan|buat|bikin|hasilkan|generate|create|draw|gambar(?:kan)?)\\s+(?:kan\\s+)?(?:sebuah\\s+)?(?:gambar|image|ilustrasi|ilustration|foto|poster|wallpaper)|(?:gambar|image)\\s+(?:tentang|dari|berupa)/i.test(prompt);
+      const wantsImage = /(?:buatkan|buat|bikin|hasilkan|generate|create|draw|gambar(?:kan)?).{0,50}(?:gambar|image|ilustrasi|ilustration|foto|poster|wallpaper)|(?:gambar|image|ilustrasi|foto|poster|wallpaper).{0,50}(?:tentang|dari|berupa|pemandangan|gunung|laut|rumah|produk|karakter|logo)/i.test(prompt);
       if (wantsImage) {
         const imageMessage = await executeAssistantImageAction(JSON.stringify({ action: "dalle.text2im", action_input: { prompt } }), sessionData.session.access_token);
         if (!imageMessage) throw new Error("Permintaan gambar tidak dapat diproses.");
