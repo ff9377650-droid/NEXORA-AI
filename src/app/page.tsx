@@ -12,7 +12,7 @@ import { ModelPanel, NewsPanel, WeatherPanel, type NexoraModel } from "@/compone
 
 type Section = "Noxa Music" | "Dashboard" | "AI Workspace" | "Riwayat Chat" | "Library" | "Profil" | "Pengaturan" | "Developer" | "Saldo Token" | "Top Up" | "Pembayaran" | "Admin";
 type AIModel = { id: string; model: string; provider: string; providerName: string; name: string; contextLength?: number | null; pricing?: unknown };
-type ChatContentPart = { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } };
+type ChatContentPart = { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } } | { type: "file"; file: { url: string; name?: string; mime_type?: string } };
 type ChatMessage = { role: "user" | "assistant"; content: string | ChatContentPart[] };
 type ChatAttachment = { id: string; name: string; type: string; dataUrl?: string; text?: string; size: number };
 type ImageModel = { id: string; name: string; supportedParameters?: Record<string, { type?: string; values?: string[]; min?: number; max?: number }>; outputModalities?: string[] };
@@ -29,6 +29,42 @@ const tokenPackages = [
 
 const formatRupiah = (value: number) => new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(value);
 const formatTokens = (value: number) => new Intl.NumberFormat("id-ID").format(value);
+function renderRichText(source: string) {
+  const blocks = source.split(/```/);
+  return blocks.map((block, blockIndex) => {
+    if (blockIndex % 2 === 1) {
+      const firstLine = block.indexOf("\\n");
+      const language = firstLine >= 0 ? block.slice(0, firstLine).trim() : "";
+      const code = firstLine >= 0 ? block.slice(firstLine + 1) : block;
+      return <pre className="assistant-code-block" key={blockIndex}><div className="assistant-code-head"><span>{language || "CODE"}</span><button type="button" onClick={() => navigator.clipboard?.writeText(code)}>Salin kode</button></div><code>{code}</code></pre>;
+    }
+    return block.split("\\n").map((line, lineIndex) => {
+      if (!line.trim()) return <div className="assistant-rich-spacer" key={blockIndex + "-" + lineIndex} />;
+      const imageMatch = line.match(/^!\\[([^\\]]*)\\]\\((https?:\\/\\/[^\\s)]+)\\)$/);
+      if (imageMatch) return <img className="assistant-output-image" key={blockIndex + "-" + lineIndex} src={imageMatch[2]} alt={imageMatch[1] || "Gambar dari AI"} loading="lazy" />;
+      const linkMatch = line.match(/^\\[([^\\]]+)\\]\\((https?:\\/\\/[^\\s)]+)\\)$/);
+      if (linkMatch) return <p key={blockIndex + "-" + lineIndex}><a href={linkMatch[2]} target="_blank" rel="noopener noreferrer">{linkMatch[1]}</a></p>;
+      const pieces = line.split(/(\\*\\*.*?\\*\\*|`[^`]+`|https?:\\/\\/[^\\s]+)/g);
+      return <p key={blockIndex + "-" + lineIndex}>{pieces.map((piece, pieceIndex) => {
+        if (piece.startsWith("**") && piece.endsWith("**")) return <strong key={pieceIndex}>{piece.slice(2, -2)}</strong>;
+        if (piece.startsWith("`") && piece.endsWith("`")) return <code className="assistant-inline-code" key={pieceIndex}>{piece.slice(1, -1)}</code>;
+        if (/^https?:\\/\\//.test(piece)) return <a key={pieceIndex} href={piece} target="_blank" rel="noopener noreferrer">{piece}</a>;
+        return piece;
+      })}</p>;
+    });
+  });
+}
+
+function AssistantContent({ content }: { content: string | ChatContentPart[] }) {
+  if (typeof content === "string") return <div className="assistant-rich-content">{renderRichText(content)}</div>;
+  return <div className="assistant-rich-content">{content.map((part, index) => {
+    if (part.type === "text") return <div key={index}>{renderRichText(part.text)}</div>;
+    if (part.type === "image_url") return <img className="assistant-output-image" key={index} src={part.image_url.url} alt="Gambar dari AI" loading="lazy" />;
+    if (part.type === "file") return <a className="assistant-file-download" key={index} href={part.file.url} target="_blank" rel="noopener noreferrer" download>{part.file.name || "Unduh file"}</a>;
+    return null;
+  })}</div>;
+}
+
 
 const navigation = [
   { name: "Dashboard", icon: Home },
@@ -548,8 +584,9 @@ export default function HomePage() {
       }
       if (!response.ok) throw new Error(payload.error || "Permintaan AI gagal.");
       if (typeof payload.tokenBalance === "number") setTokenBalance(payload.tokenBalance);
-      const answer = payload.choices?.[0]?.message?.content;
-      if (typeof answer !== "string" || !answer.trim()) throw new Error("Provider tidak mengembalikan jawaban.");
+      const answer = payload.assistantContent ?? payload.choices?.[0]?.message?.content;
+      const validAnswer = typeof answer === "string" ? !!answer.trim() : Array.isArray(answer) && answer.length > 0;
+      if (!validAnswer) throw new Error("Provider tidak mengembalikan jawaban.");
       const completed: ChatMessage[] = [...nextMessages, { role: "assistant", content: answer }];
       setChatMessages(completed);
       const sessionId = activeChatId || `chat-${Date.now()}`;
@@ -786,7 +823,7 @@ export default function HomePage() {
                                }}
                              />
                 {chatMessages.length === 0 && <div className="chat-welcome"><div className="chat-mark">N</div><h2>{tr("Ruang kerja Anda dimulai di sini.", "Your workspace starts here.")}</h2><p>{tr("Pilih model AI dan mulai percakapan dengan NEXORA.", "Choose an AI model and start a conversation with NEXORA.")}</p></div>}
-                {chatMessages.map((item, i) => <div className={`local-message ${item.role === "assistant" ? "assistant-message" : "user-message"}`} key={i}><strong>{item.role === "assistant" ? "NEXORA AI" : "YOU"}</strong>{typeof item.content === "string" ? <p>{item.content}</p> : item.content.map((part, index) => part.type === "text" ? <p key={index}>{part.text}</p> : <img className="chat-attachment-image" key={index} src={part.image_url.url} alt="Lampiran chat" />)}</div>)}
+                {chatMessages.map((item, i) => <div className={`local-message ${item.role === "assistant" ? "assistant-message" : "user-message"}`} key={i}><strong>{item.role === "assistant" ? "NEXORA AI" : "YOU"}</strong>{item.role === "assistant" ? <AssistantContent content={item.content} /> : typeof item.content === "string" ? <p>{item.content}</p> : item.content.map((part, index) => part.type === "text" ? <p key={index}>{part.text}</p> : part.type === "image_url" ? <img className="chat-attachment-image" key={index} src={part.image_url.url} alt="Lampiran chat" /> : <a key={index} href={part.file.url} target="_blank" rel="noopener noreferrer">{part.file.name || "Lampiran"}</a>)}</div>)}
                 {showTokenLimitModal && <div className="token-limit-backdrop" role="presentation" onClick={() => setShowTokenLimitModal(false)}>
                   <section className="token-limit-modal" role="alertdialog" aria-modal="true" aria-labelledby="token-limit-title" onClick={event => event.stopPropagation()}>
                     <button type="button" className="token-limit-close" onClick={() => setShowTokenLimitModal(false)} aria-label="Tutup"><X size={19} /></button>
