@@ -3031,3 +3031,5 @@ input:focus-visible {
 @keyframes tokenLimitFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
 @keyframes tokenLimitPulse{0%{transform:scale(.72);opacity:.7}100%{transform:scale(1.22);opacity:0}}
 @media(prefers-reduced-motion:reduce){.token-limit-backdrop,.token-limit-modal,.token-limit-ring,.token-limit-pulse{animation:none!important}}
+
+.qris-payment-image{display:block;width:min(100%,360px);height:auto;margin:12px auto;padding:8px;border:1px solid #e2e8f0;border-radius:14px;background:#fff;object-fit:contain}
