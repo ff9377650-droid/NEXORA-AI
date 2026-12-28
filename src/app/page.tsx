@@ -535,7 +535,7 @@ export default function HomePage() {
       setChatMessages(completed);
       setImageDialog(null);
       setImagePrompt("");
-      setNotice("Gambar berhasil dibuat menggunakan " + imageModel + ".");
+      setNotice("Gambar berhasil dibuat melalui BangunWeb (" + imageModel + ".");
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Pembuatan gambar gagal.");
     } finally {
@@ -569,15 +569,15 @@ export default function HomePage() {
       setImageModels(available);
     }
     const selectedImageModel = available.find((item: ImageModel) => (item.outputModalities || []).some((value: string) => value.toLowerCase() === "image"));
-    if (!selectedImageModel) throw new Error("Model gambar belum tersedia. Periksa koneksi OpenRouter dan katalog model gambar.");
+    if (!selectedImageModel) throw new Error("Model gambar belum tersedia. Periksa koneksi BangunWeb dan BANGUNWEB_API_KEY pada backend Vercel.");
     const base = (process.env.NEXT_PUBLIC_NEXORA_API_URL || "https://nexora-backend-mocha.vercel.app").replace(/\/$/, "");
     const imageResponse = await fetch(base + "/api/generate-image", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + accessToken }, body: JSON.stringify({ model: selectedImageModel.id, prompt, resolution: "1K" }) });
     const imageResult = await imageResponse.json();
     if (!imageResponse.ok) throw new Error(imageResult.error || "Model gambar gagal membuat gambar.");
     const item = imageResult.data?.[0];
     const imageUrl = item?.url || (item?.b64_json ? "data:" + (item.media_type || "image/png") + ";base64," + item.b64_json : "");
-    if (!imageUrl) throw new Error("Provider tidak mengembalikan gambar. Coba pilih model gambar lain dari menu Generate Image.");
-    return { role: "assistant", content: [{ type: "text", text: "Gambar berhasil dibuat menggunakan " + selectedImageModel.name + "." }, { type: "image_url", image_url: { url: imageUrl } }] };
+    if (!imageUrl) throw new Error("BangunWeb tidak mengembalikan gambar. Periksa saldo API BangunWeb atau coba model gambar lain.");
+    return { role: "assistant", content: [{ type: "text", text: "Gambar berhasil dibuat melalui BangunWeb (" + selectedImageModel.name + ")." }, { type: "image_url", image_url: { url: imageUrl } }] };
   }
   async function sendMessage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -904,7 +904,7 @@ export default function HomePage() {
                 {imageDialog && <div className="image-tool-backdrop" role="presentation" onClick={() => !imageBusy && setImageDialog(null)}>
                   <form className="image-tool-dialog" onSubmit={generateChatImage} onClick={event => event.stopPropagation()}>
                     <div className="image-tool-heading"><div><span className="eyebrow">NEXORA IMAGE STUDIO</span><h2>{imageDialog === "hd" ? "HD Image" : "Generate Image"}</h2><p>Pilih model yang mendukung pembuatan gambar.</p></div><button type="button" onClick={() => setImageDialog(null)} disabled={imageBusy} aria-label="Tutup"><X size={18} /></button></div>
-                    {imageModelsLoading ? <p className="notice">Memuat katalog model gambar...</p> : imageModels.length === 0 ? <p className="notice">Belum ada model gambar OpenRouter yang tersedia. Periksa OPENROUTER_API_KEY dan katalog provider.</p> : <>
+                    {imageModelsLoading ? <p className="notice">Memuat katalog model gambar...</p> : imageModels.length === 0 ? <p className="notice">Model gambar BangunWeb belum tersedia. Periksa BANGUNWEB_API_KEY pada backend Vercel.</p> : <>
                       <label className="image-tool-label">Model gambar</label>
                       <select value={imageModel} onChange={event => setImageModel(event.target.value)} required>{imageModels.map(model => <option key={model.id} value={model.id}>{model.name} ({model.id})</option>)}</select>
                       <label className="image-tool-label">Deskripsi gambar</label>
