@@ -36,8 +36,12 @@ function renderRichText(source: string) {
       const firstLine = block.indexOf("\n");
       const language = firstLine >= 0 ? block.slice(0, firstLine).trim().toLowerCase() : "";
       const code = firstLine >= 0 ? block.slice(firstLine + 1) : block;
-      const canPreview = language === "html" || language === "htm" || /<(!doctype html|html|body|div|main|section|style)/i.test(code);
-      const previewDocument = canPreview ? (/<html[\\s>]/i.test(code) ? code : "<!doctype html><html><head><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><style>body{font-family:Arial,sans-serif;padding:16px;color:#172033}*{box-sizing:border-box}</style></head><body>" + code + "</body></html>") : "";
+      const isSvg = language === "svg" || /^\\s*<svg[\\s>]/i.test(code);
+      const isHtml = language === "html" || language === "htm" || /<(!doctype html|html|body|div|main|section|style)/i.test(code);
+      const canPreview = isSvg || isHtml;
+      const previewDocument = isSvg
+        ? "<!doctype html><html><head><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><style>html,body{margin:0;min-height:100%;display:grid;place-items:center;background:#f3f5f8}svg{width:100%;height:auto;max-height:100vh}</style></head><body>" + code + "</body></html>"
+        : isHtml ? (/<html[\\s>]/i.test(code) ? code : "<!doctype html><html><head><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><style>body{font-family:Arial,sans-serif;padding:16px;color:#172033}*{box-sizing:border-box}</style></head><body>" + code + "</body></html>") : "";
       return <div className="assistant-code-wrap" key={blockIndex}><pre className="assistant-code-block"><div className="assistant-code-head"><span>{language || "CODE"}</span><button type="button" onClick={() => navigator.clipboard?.writeText(code)}>Salin kode</button></div><code>{code}</code></pre>{canPreview && <details className="assistant-code-preview"><summary>Lihat preview</summary><iframe title="Preview kode" sandbox="allow-scripts" srcDoc={previewDocument} loading="lazy" /> </details>}</div>;
     }
     return block.split("\n").map((line, lineIndex) => {
