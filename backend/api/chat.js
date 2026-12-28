@@ -15,11 +15,6 @@ const PROVIDERS = {
       ? `https://api.cloudflare.com/client/v4/accounts/${process.env.CLOUDFLARE_ACCOUNT_ID}/ai/v1`
       : "",
     apiKey: process.env.CLOUDFLARE_API_TOKEN || process.env.CLOUDFLARE_API_KEY
-  },
-  gemini: {
-    label: "Google AI Studio",
-    baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
-    apiKey: process.env.GOOGLE_AI_STUDIO_API_KEY || process.env.GEMINI_API_KEY
   }
 };
 
