@@ -80,6 +80,7 @@ export default function HomePage() {
   const [paymentNow, setPaymentNow] = useState(Date.now());
   const paymentProofRef = useRef<HTMLInputElement>(null);
   const [proofBusy, setProofBusy] = useState(false);
+  const [topupBusy, setTopupBusy] = useState(false);
   const [adminData, setAdminData] = useState<any>({ orders: [], users: [], proofUrls: {} });
   const [adminBusy, setAdminBusy] = useState(false);
   const [reviewTokens, setReviewTokens] = useState<Record<string,string>>({});
@@ -109,19 +110,27 @@ export default function HomePage() {
       const result = await walletRequest("wallet");
       setTokenBalance(Number(result.tokenBalance || 0));
       setWalletOrders(result.orders || []);
-      setActiveOrder((result.orders || []).find((order: any) => order.status === "pending") || null);
+      setActiveOrder((result.orders || []).find((order: any) => order.status === "pending" || order.status === "under_review") || null);
     } catch (error) { setNotice(error instanceof Error ? error.message : "Saldo gagal dimuat."); }
   }
 
   async function startTopupPayment() {
+    if (topupBusy) return;
+    setTopupBusy(true);
+    setNotice("Membuat pesanan pembayaran...");
     try {
-      setNotice("Membuat pesanan pembayaran...");
       const result = await walletRequest("create-order", "POST", { packageId: selectedPackageId });
+      if (!result?.order?.id || !result?.order?.expires_at) throw new Error("Server tidak mengembalikan detail pesanan. Silakan coba lagi.");
       setActiveOrder(result.order);
-      setTopupOrderId(result.order.order_code);
+      setTopupOrderId(result.order.order_code || "");
+      setPaymentNow(Date.now());
       setSection("Pembayaran");
       setNotice("");
-    } catch (error) { setNotice(error instanceof Error ? error.message : "Pesanan gagal dibuat."); }
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Pesanan gagal dibuat. Periksa koneksi dan coba lagi.");
+    } finally {
+      setTopupBusy(false);
+    }
   }
 
   async function submitPaymentProof(event: ChangeEvent<HTMLInputElement>) {
@@ -899,7 +908,8 @@ export default function HomePage() {
                 {tokenPackages.map(item => <button type="button" key={item.id} className={selectedPackageId === item.id ? "token-package selected" : "token-package"} onClick={() => setSelectedPackageId(item.id)}><span>{formatRupiah(item.price)}</span><strong>{formatTokens(item.tokens)}</strong><small>Token</small>{selectedPackageId === item.id && <em>Dipilih</em>}</button>)}
               </div>
               <div className="token-order-summary"><span>Paket dipilih</span><strong>{formatRupiah(tokenPackages.find(item => item.id === selectedPackageId)?.price || 25000)}</strong><span>Token diterima</span><strong>{formatTokens(tokenPackages.find(item => item.id === selectedPackageId)?.tokens || 6000000)} token</strong></div>
-              <button className="token-primary-button" onClick={startTopupPayment}><CreditCard size={18} /> Lanjut ke Pembayaran</button>
+              {notice && <p className="notice" role="status">{notice}</p>}
+              <button className="token-primary-button" disabled={topupBusy} onClick={startTopupPayment}><CreditCard size={18} /> {topupBusy ? "Membuat pesanan..." : "Lanjut ke Pembayaran"}</button>
               <button className="token-back-button" onClick={() => setSection("Saldo Token")}><ArrowLeft size={16} /> Kembali ke Saldo</button>
             </div>
           )}
@@ -908,8 +918,10 @@ export default function HomePage() {
             <div className="content-card token-page">
               <div className="page-heading"><div><span className="eyebrow">NEXORA CHECKOUT</span><h1>Pembayaran QRIS</h1><p>Selesaikan pembayaran untuk pesanan top up token Anda.</p></div></div>
               <div className="qris-placeholder"><strong>Scan QRIS untuk membayar</strong><img className="qris-payment-image" src={`${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/nexora-public-assets/nexora-qris.webp`} alt="QRIS pembayaran NEXORA" /><p>Scan menggunakan aplikasi pembayaran yang mendukung QRIS. Masukkan nominal sesuai pesanan, lalu kirim bukti pembayaran untuk diverifikasi admin.</p></div>
+              {!activeOrder && <div className="token-info-note"><strong>Belum ada pesanan aktif</strong><p>Pilih paket token dan buat pesanan terlebih dahulu untuk memulai hitung mundur pembayaran.</p><button className="token-primary-button" onClick={() => setSection("Top Up")}>Pilih Paket Token</button></div>}
               {activeOrder && <div className="token-order-summary"><span>Nomor pesanan</span><strong>{activeOrder.order_code}</strong><span>Nominal pembayaran</span><strong>{formatRupiah(Number(activeOrder.amount_idr))}</strong><span>Token paket</span><strong>{formatTokens(Number(activeOrder.package_tokens))} token</strong><span>Batas pembayaran</span><strong>{new Date(activeOrder.expires_at).toLocaleString("id-ID")}</strong><span>Sisa waktu</span><strong>{Math.max(0,Math.floor((Date.parse(activeOrder.expires_at)-paymentNow)/60000))} menit {Math.max(0,Math.floor((Date.parse(activeOrder.expires_at)-paymentNow)/1000)%60)} detik</strong></div>}
               {activeOrder?.status === "pending" && Date.parse(activeOrder.expires_at) > paymentNow ? <><input ref={paymentProofRef} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" hidden onChange={submitPaymentProof} /><button className="token-primary-button" disabled={proofBusy} onClick={() => paymentProofRef.current?.click()}>{proofBusy ? "Mengirim bukti..." : "Kirim Bukti Pembayaran"}</button></> : <div className="token-info-note"><strong>{activeOrder?.status === "under_review" ? "Menunggu Verifikasi Admin" : "Waktu pembayaran habis"}</strong><p>{activeOrder?.status === "under_review" ? "Bukti pembayaran sudah diterima. Saldo bertambah setelah admin menyetujui transaksi." : "Pesanan kedaluwarsa. Silakan buat pesanan baru."}</p></div>}
+              {notice && <p className="notice" role="status">{notice}</p>}
               <button className="token-back-button" onClick={() => setSection("Top Up")}><ArrowLeft size={16} /> Kembali ke Paket</button>
             </div>
           )}
