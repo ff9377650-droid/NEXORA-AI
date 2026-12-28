@@ -4,15 +4,22 @@ const PROVIDERS = {
     baseUrl: "https://router.bangunweb.com/v1",
     apiKey: process.env.BANGUNWEB_API_KEY
   },
-  openrouter: {
-    label: "OpenRouter",
-    baseUrl: "https://openrouter.ai/api/v1",
-    apiKey: process.env.OPENROUTER_API_KEY
-  },
   groq: {
     label: "Groq",
     baseUrl: "https://api.groq.com/openai/v1",
     apiKey: process.env.GROQ_API_KEY
+  },
+  cloudflare: {
+    label: "Cloudflare Workers AI",
+    baseUrl: process.env.CLOUDFLARE_ACCOUNT_ID
+      ? `https://api.cloudflare.com/client/v4/accounts/${process.env.CLOUDFLARE_ACCOUNT_ID}/ai/v1`
+      : "",
+    apiKey: process.env.CLOUDFLARE_API_TOKEN || process.env.CLOUDFLARE_API_KEY
+  },
+  gemini: {
+    label: "Google AI Studio",
+    baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
+    apiKey: process.env.GOOGLE_AI_STUDIO_API_KEY || process.env.GEMINI_API_KEY
   }
 };
 
@@ -39,11 +46,32 @@ function cors(req, res) {
 }
 
 async function loadProviderModels(provider, config) {
-  if (!config.apiKey) {
+  if (!config.apiKey || (provider === "cloudflare" && !process.env.CLOUDFLARE_ACCOUNT_ID)) {
     return { provider, label: config.label, configured: false, models: [] };
   }
 
-  const response = await fetch(`${config.baseUrl}/models`, {
+  if (provider === "cloudflare") {
+    const curated = [
+      ["@cf/moonshotai/kimi-k2.7-code", "Kimi K2.7 Code"],
+      ["@cf/zai-org/glm-4.7-flash", "GLM 4.7 Flash"],
+      ["@cf/openai/gpt-oss-120b", "GPT OSS 120B"],
+      ["@cf/openai/gpt-oss-20b", "GPT OSS 20B"],
+      ["@cf/meta/llama-3.3-70b-instruct-fp8-fast", "Llama 3.3 70B Instruct"],
+      ["@cf/qwen/qwen3-30b-a3b-fp8", "Qwen 3 30B"]
+    ];
+    return {
+      provider, label: config.label, configured: true, count: curated.length,
+      models: curated.map(([id, name]) => ({
+        id: `cloudflare:${id}`, model: id, provider, providerName: config.label,
+        name, capabilities: ["text"]
+      }))
+    };
+  }
+
+  const endpoint = provider === "gemini"
+    ? "https://generativelanguage.googleapis.com/v1beta/openai/models"
+    : `${config.baseUrl}/models`;
+  const response = await fetch(endpoint, {
     headers: {
       Authorization: `Bearer ${config.apiKey}`,
       Accept: "application/json"
@@ -55,16 +83,19 @@ async function loadProviderModels(provider, config) {
   }
 
   const payload = await response.json();
-  const items = Array.isArray(payload.data) ? payload.data : [];
+  const items = Array.isArray(payload.data) ? payload.data :
+    Array.isArray(payload.models) ? payload.models : [];
   const models = items
     .filter(item => {
       const outputs = item.architecture?.output_modalities;
       return !outputs || outputs.includes("text") ||
         item.bangunweb?.kind === "mode";
     })
-    .map(item => ({
-      id: `${provider}:${item.id}`,
-      model: item.id,
+    .map(item => {
+      const rawId = String(item.id || item.name || "").replace(/^models\//, "");
+      return {
+      id: `${provider}:${rawId}`,
+      model: rawId,
       provider,
       providerName: config.label,
       name: item.name || item.id,
@@ -73,7 +104,7 @@ async function loadProviderModels(provider, config) {
       contextLength: item.context_length || null,
       pricing: item.pricing || null,
       capabilities: item.architecture?.output_modalities || ["text"]
-    }));
+    }; }));
 
   return { provider, label: config.label, configured: true, count: models.length, models };
 }
