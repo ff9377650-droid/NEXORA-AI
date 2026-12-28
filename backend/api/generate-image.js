@@ -18,43 +18,36 @@ async function verifyUser(req) {
   });
   return response.ok;
 }
-
+const ALLOWED_MODELS = new Set(["bwr-image", "nano-banana-2", "nano-banana-pro", "gpt-image-2", "grok-imagine", "grok-imagine-quality", "grok-imagine-2.0", "qwen-image-3", "seedream-5.5", "z-image-turbo"]);
 module.exports = async function handler(req, res) {
   if (!cors(req, res, "POST")) return res.status(403).json({ error: "Origin not allowed" });
   if (req.method === "OPTIONS") return res.status(204).end();
   if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
   if (!(await verifyUser(req))) return res.status(401).json({ error: "Authentication required or session expired" });
-  const key = process.env.OPENROUTER_API_KEY;
-  if (!key) return res.status(503).json({ error: "OpenRouter is not configured" });
+  const key = process.env.BANGUNWEB_API_KEY;
+  if (!key) return res.status(503).json({ error: "BANGUNWEB_API_KEY belum dikonfigurasi di backend Vercel." });
   const body = req.body || {};
-  const model = String(body.model || "");
+  const model = String(body.model || "bwr-image");
   const prompt = String(body.prompt || "").trim();
-  if (!model || !prompt || prompt.length > 5000) return res.status(400).json({ error: "Model and prompt are required (maximum 5000 characters)" });
-  const allowedResolutions = new Set(["512", "768", "1K", "1.5K", "2K", "2.5K", "3.5K", "4K", "8K"]);
-  const resolution = allowedResolutions.has(String(body.resolution)) ? String(body.resolution) : "1K";
+  if (!ALLOWED_MODELS.has(model) || !prompt || prompt.length > 5000) return res.status(400).json({ error: "Model gambar tidak valid atau prompt kosong (maksimal 5000 karakter)." });
+  const size = body.resolution === "HD" || body.resolution === "2K" ? "2048x2048" : "1024x1024";
   try {
-    const catalogResponse = await fetch("https://openrouter.ai/api/v1/images/models", {
-      headers: { Authorization: "Bearer " + key }, signal: AbortSignal.timeout(20000)
-    });
-    const catalog = await catalogResponse.json().catch(() => ({}));
-    const selected = (catalog.data || []).find(item => item.id === model);
-    if (!catalogResponse.ok || !selected) return res.status(400).json({ error: "Selected model is not in the current image generation catalog" });
-    const supported = selected.supported_parameters || {};
-    const requestBody = { model, prompt, response_format: "url" };
-    const resolutionValues = supported.resolution?.values || [];
-    if (resolutionValues.includes(resolution)) requestBody.resolution = resolution;
-    else if (resolutionValues.includes("1K")) requestBody.resolution = "1K";
-    const response = await fetch("https://openrouter.ai/api/v1/images", {
+    const response = await fetch("https://router.bangunweb.com/v1/images/generations", {
       method: "POST",
       headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
-      body: JSON.stringify(requestBody),
-      signal: AbortSignal.timeout(110000)
+      body: JSON.stringify({ model, prompt, size, n: 1 }),
+      signal: AbortSignal.timeout(150000)
     });
     const result = await response.json().catch(() => ({}));
-    if (!response.ok) return res.status(response.status >= 500 ? 502 : response.status).json({ error: result?.error?.message || "Image generation failed" });
-    return res.status(200).json({ success: true, model, data: result.data || [], usage: result.usage || null });
+    if (!response.ok) {
+      const message = result?.error?.message || result?.message || "BangunWeb gagal membuat gambar.";
+      return res.status(response.status >= 500 ? 502 : response.status).json({ error: message, provider: "BangunWeb" });
+    }
+    const item = result?.data?.[0];
+    if (!item?.b64_json && !item?.url) return res.status(502).json({ error: "BangunWeb tidak mengembalikan data gambar.", provider: "BangunWeb" });
+    return res.status(200).json({ success: true, provider: "BangunWeb", model, data: [item], usage: result.usage || null });
   } catch (error) {
-    console.error("Image generation error:", error?.message || error);
-    return res.status(502).json({ error: "Image generation service temporarily unavailable" });
+    console.error("BangunWeb image generation:", error?.message || error);
+    return res.status(502).json({ error: error?.name === "TimeoutError" ? "Pembuatan gambar terlalu lama. Silakan coba lagi." : "Layanan gambar BangunWeb sementara tidak tersedia.", provider: "BangunWeb" });
   }
 };
