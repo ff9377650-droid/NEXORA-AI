@@ -1,58 +1,71 @@
 package com.nexora.oneai;
 
-import android.app.Notification;
-import android.app.NotificationChannel;
-import android.app.NotificationManager;
-import android.app.PendingIntent;
-import android.app.Service;
 import android.content.Intent;
 import android.os.Build;
-import android.os.IBinder;
-import androidx.core.app.NotificationCompat;
+import android.os.Bundle;
+import androidx.annotation.Nullable;
+import androidx.media3.common.MediaItem;
+import androidx.media3.common.Player;
+import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.session.MediaSession;
+import androidx.media3.session.MediaSessionService;
 
-public class NoxaPlaybackService extends Service {
-    public static final String ACTION_START = "com.nexora.oneai.audio.START";
+public class NoxaPlaybackService extends MediaSessionService {
+    public static final String ACTION_PLAY = "com.nexora.oneai.audio.PLAY";
+    public static final String ACTION_PAUSE = "com.nexora.oneai.audio.PAUSE";
     public static final String ACTION_STOP = "com.nexora.oneai.audio.STOP";
-    private static final String CHANNEL_ID = "noxa_music_playback";
-    private static final int NOTIFICATION_ID = 7301;
+    private ExoPlayer player;
+    private MediaSession mediaSession;
 
     @Override public void onCreate() {
         super.onCreate();
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            NotificationChannel channel = new NotificationChannel(
-                CHANNEL_ID, "Noxa Music Playback", NotificationManager.IMPORTANCE_LOW
-            );
-            channel.setDescription("Kontrol pemutaran musik Noxa Music");
-            getSystemService(NotificationManager.class).createNotificationChannel(channel);
-        }
+        player = new ExoPlayer.Builder(this).build();
+        mediaSession = new MediaSession.Builder(this, player).build();
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
-        if (intent != null && ACTION_STOP.equals(intent.getAction())) {
-            stopForeground(true);
-            stopSelf();
-            return START_NOT_STICKY;
+        int result = super.onStartCommand(intent, flags, startId);
+        if (intent != null) {
+            String action = intent.getAction();
+            if (ACTION_PLAY.equals(action)) {
+                String url = intent.getStringExtra("url");
+                if (url != null) {
+                    MediaItem item = new MediaItem.Builder()
+                        .setUri(url)
+                        .setMediaMetadata(new androidx.media3.common.MediaMetadata.Builder()
+                            .setTitle(intent.getStringExtra("title"))
+                            .setArtist(intent.getStringExtra("artist"))
+                            .build())
+                        .build();
+                    player.setMediaItem(item);
+                    player.prepare();
+                    player.play();
+                }
+            } else if (ACTION_PAUSE.equals(action)) {
+                player.pause();
+            } else if (ACTION_STOP.equals(action)) {
+                player.stop();
+                player.clearMediaItems();
+                stopSelf();
+            }
         }
-        String title = intent == null ? "Noxa Music" : intent.getStringExtra("title");
-        String artist = intent == null ? "NEXORA-ONE AI" : intent.getStringExtra("artist");
-        Intent launch = getPackageManager().getLaunchIntentForPackage(getPackageName());
-        PendingIntent pending = launch == null ? null : PendingIntent.getActivity(
-            this, 0, launch, PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0)
-        );
-        Notification notification = new NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(getApplicationInfo().icon)
-            .setContentTitle(title == null ? "Noxa Music" : title)
-            .setContentText(artist == null ? "NEXORA-ONE AI" : artist)
-            .setSubText("Sedang memutar audio")
-            .setContentIntent(pending)
-            .setOngoing(true)
-            .setCategory(NotificationCompat.CATEGORY_TRANSPORT)
-            .setPriority(NotificationCompat.PRIORITY_LOW)
-            .build();
-        if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIFICATION_ID, notification, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
-        else startForeground(NOTIFICATION_ID, notification);
-        return START_STICKY;
+        return START_NOT_STICKY;
     }
 
-    @Override public IBinder onBind(Intent intent) { return null; }
+    @Nullable @Override public MediaSession onGetSession(MediaSession.ControllerInfo controllerInfo) {
+        return mediaSession;
+    }
+
+    @Override public void onTaskRemoved(@Nullable Intent rootIntent) {
+        if (player != null && !player.getPlayWhenReady()) {
+            stopSelf();
+        }
+        super.onTaskRemoved(rootIntent);
+    }
+
+    @Override public void onDestroy() {
+        if (mediaSession != null) mediaSession.release();
+        if (player != null) player.release();
+        super.onDestroy();
+    }
 }
