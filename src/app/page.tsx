@@ -33,12 +33,12 @@ function renderRichText(source: string) {
   const blocks = source.split(/```/);
   return blocks.map((block, blockIndex) => {
     if (blockIndex % 2 === 1) {
-      const firstLine = block.indexOf("\\n");
+      const firstLine = block.indexOf("\n");
       const language = firstLine >= 0 ? block.slice(0, firstLine).trim() : "";
       const code = firstLine >= 0 ? block.slice(firstLine + 1) : block;
       return <pre className="assistant-code-block" key={blockIndex}><div className="assistant-code-head"><span>{language || "CODE"}</span><button type="button" onClick={() => navigator.clipboard?.writeText(code)}>Salin kode</button></div><code>{code}</code></pre>;
     }
-    return block.split("\\n").map((line, lineIndex) => {
+    return block.split("\n").map((line, lineIndex) => {
       if (!line.trim()) return <div className="assistant-rich-spacer" key={blockIndex + "-" + lineIndex} />;
       const imageMatch = line.match(/^!\\[([^\\]]*)\\]\\((https?:\\/\\/[^\\s)]+)\\)$/);
       if (imageMatch) return <img className="assistant-output-image" key={blockIndex + "-" + lineIndex} src={imageMatch[2]} alt={imageMatch[1] || "Gambar dari AI"} loading="lazy" />;
