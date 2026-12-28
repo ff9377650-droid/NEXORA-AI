@@ -1,6 +1,6 @@
 "use client";
 
-import { startAmbient } from "@/lib/noxa-ambient";
+import { startAmbient } from "@/lib/noxa-ambient";\nimport { Capacitor, registerPlugin } from "@capacitor/core";
 import { saveAudioTrack, getAudioTracks, deleteAudioTrack } from "@/lib/noxa-storage";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -9,7 +9,7 @@ import {
   Headphones, Waves, ChevronDown, Trash2, Square, House, UserRound
 } from "lucide-react";
 
-type Track = {
+type NoxaPlaybackBridge = { start(options: { title: string; artist: string }): Promise<void>; stop(): Promise<void> };\nconst NoxaPlayback = registerPlugin<NoxaPlaybackBridge>("NoxaPlayback");\n\ntype Track = {
   id: string;
   title: string;
   artist: string;
