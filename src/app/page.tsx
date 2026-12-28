@@ -931,7 +931,7 @@ export default function HomePage() {
                   <input value={message} onChange={e => setMessage(e.target.value)} placeholder={tr("Tulis pesan...", "Write a message...")} disabled={sending} />
                   <button type="submit" disabled={sending || (!message.trim() && attachments.length === 0)}><ArrowUpRight size={19} /></button>
                 </form>
-                <small className="preview-caption">{sending ? "NEXORA SEDANG MENYIAPKAN JAWABAN..." : "AI GATEWAY · BANGUNWEB / OPENROUTER / GROQ"}</small>
+                <small className="preview-caption">{sending ? "NEXORA SEDANG MENYIAPKAN JAWABAN..." : "AI GATEWAY · BANGUNWEB / GROQ / CLOUDFLARE / GEMINI"}</small>
               </div>
             </div>
           )}
