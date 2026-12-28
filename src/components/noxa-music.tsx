@@ -1,6 +1,7 @@
 "use client";
 
-import { startAmbient } from "@/lib/noxa-ambient";\nimport { Capacitor, registerPlugin } from "@capacitor/core";
+import { startAmbient } from "@/lib/noxa-ambient";
+import { Capacitor, registerPlugin } from "@capacitor/core";
 import { saveAudioTrack, getAudioTracks, deleteAudioTrack } from "@/lib/noxa-storage";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -9,7 +10,10 @@ import {
   Headphones, Waves, ChevronDown, Trash2, Square, House, UserRound
 } from "lucide-react";
 
-type NoxaPlaybackBridge = { start(options: { title: string; artist: string }): Promise<void>; stop(): Promise<void> };\nconst NoxaPlayback = registerPlugin<NoxaPlaybackBridge>("NoxaPlayback");\n\ntype Track = {
+type NoxaPlaybackBridge = { start(options: { title: string; artist: string }): Promise<void>; stop(): Promise<void> };
+const NoxaPlayback = registerPlugin<NoxaPlaybackBridge>("NoxaPlayback");
+
+type Track = {
   id: string;
   title: string;
   artist: string;
@@ -411,8 +415,8 @@ export function NoxaMusicPanel() {
         preload="metadata"
         playsInline
         onEnded={nextTrack}
-        onPause={() => setPlaying(false)}
-        onPlay={() => setPlaying(true)}
+        onPause={() => { setPlaying(false); if (Capacitor.isNativePlatform()) void NoxaPlayback.stop().catch(() => {}); }}
+        onPlay={() => { setPlaying(true); if (Capacitor.isNativePlatform() && active) void NoxaPlayback.start({ title: active.title, artist: active.artist }).catch(() => {}); }}
         onVolumeChange={event => setVolume(event.currentTarget.volume * 100)}
       />
 
