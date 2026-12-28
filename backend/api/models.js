@@ -101,7 +101,7 @@ async function loadProviderModels(provider, config) {
       contextLength: item.context_length || null,
       pricing: item.pricing || null,
       capabilities: item.architecture?.output_modalities || ["text"]
-    }; }));
+    }; });
 
   return { provider, label: config.label, configured: true, count: models.length, models };
 }
