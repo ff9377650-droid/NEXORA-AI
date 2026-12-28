@@ -10,7 +10,7 @@ import {
   Headphones, Waves, ChevronDown, Trash2, Square, House, UserRound
 } from "lucide-react";
 
-type NoxaPlaybackBridge = { start(options: { title: string; artist: string }): Promise<void>; stop(): Promise<void> };
+type NoxaPlaybackBridge = { play(options: { url: string; title: string; artist: string }): Promise<void>; pause(): Promise<void>; stop(): Promise<void> };
 const NoxaPlayback = registerPlugin<NoxaPlaybackBridge>("NoxaPlayback");
 
 type Track = {
@@ -415,8 +415,8 @@ export function NoxaMusicPanel() {
         preload="metadata"
         playsInline
         onEnded={nextTrack}
-        onPause={() => { setPlaying(false); if (Capacitor.isNativePlatform()) void NoxaPlayback.stop().catch(() => {}); }}
-        onPlay={() => { setPlaying(true); if (Capacitor.isNativePlatform() && active) void NoxaPlayback.start({ title: active.title, artist: active.artist }).catch(() => {}); }}
+        onPause={() => setPlaying(false)}
+        onPlay={() => setPlaying(true)}
         onVolumeChange={event => setVolume(event.currentTarget.volume * 100)}
       />
 
