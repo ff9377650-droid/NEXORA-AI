@@ -196,12 +196,28 @@ module.exports = async function handler(req, res) {
 
     const choice = result.choices?.[0];
     const answer = choice?.message?.content;
-    if (choice?.finish_reason === "content_filter" || typeof answer !== "string" || !answer.trim()) {
+    const usableAnswer = typeof answer === "string"
+      ? answer.trim().length > 0
+      : Array.isArray(answer) && answer.some(part =>
+          part && (part.type === "text" && typeof part.text === "string" && part.text.trim() ||
+            part.type === "image_url" && typeof part.image_url?.url === "string" ||
+            part.type === "image" && (typeof part.url === "string" || typeof part.image_url?.url === "string"))
+        );
+    if (choice?.finish_reason === "content_filter" || !usableAnswer) {
       return res.status(502).json({
         error: "Provider gagal menghasilkan jawaban yang dapat digunakan. Token tidak dipotong.",
         provider, code: "NO_USABLE_ANSWER", tokenCharged: false
       });
     }
+
+    // Preserve multimodal assistant output instead of forcing every response into plain text.
+    const normalizedAnswer = typeof answer === "string" ? answer : answer.map(part => {
+      if (!part || typeof part !== "object") return null;
+      if (part.type === "text" && typeof part.text === "string") return { type: "text", text: part.text };
+      if (part.type === "image_url" && typeof part.image_url?.url === "string") return { type: "image_url", image_url: { url: part.image_url.url } };
+      if (part.type === "image" && typeof (part.url || part.image_url?.url) === "string") return { type: "image_url", image_url: { url: part.url || part.image_url.url } };
+      return null;
+    }).filter(Boolean);
 
     const estimate = estimateUsage(result.usage, provider);
     if (!estimate) {
@@ -229,7 +245,8 @@ module.exports = async function handler(req, res) {
       success: true,
       provider,
       model: result.model || model,
-      choices: result.choices || [],
+      choices: [{ ...choice, message: { ...choice.message, content: normalizedAnswer } }],
+      assistantContent: normalizedAnswer,
       usage: result.usage || null,
       chargedTokens: estimate.chargedTokens,
       tokenBalance: Number(charge.token_balance),
