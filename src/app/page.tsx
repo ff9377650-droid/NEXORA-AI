@@ -18,7 +18,16 @@ type ChatAttachment = { id: string; name: string; type: string; dataUrl?: string
 type ImageModel = { id: string; name: string; supportedParameters?: Record<string, { type?: string; values?: string[]; min?: number; max?: number }>; outputModalities?: string[] };
 type ChatSession = { id: string; title: string; messages: ChatMessage[]; modelId: string; updatedAt: number };
 
-const tokenPackages = [\n  { id: "p25000", price: 25000, tokens: 6000000 },\n  { id: "p50000", price: 50000, tokens: 30000000 },\n  { id: "p60000", price: 60000, tokens: 40000000 },\n  { id: "p70000", price: 70000, tokens: 50000000 },\n  { id: "p80000", price: 80000, tokens: 60000000 },\n  { id: "p100000", price: 100000, tokens: 80000000 }\n] as const;\n\nconst formatRupiah = (value: number) => new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(value);\nconst formatTokens = (value: number) => new Intl.NumberFormat("id-ID").format(value);\n\nconst navigation = [
+const tokenPackages = [
+  { id: "p25000", price: 25000, tokens: 6000000 },
+  { id: "p50000", price: 50000, tokens: 30000000 },
+  { id: "p60000", price: 60000, tokens: 40000000 },
+  { id: "p70000", price: 70000, tokens: 50000000 },
+  { id: "p80000", price: 80000, tokens: 60000000 },
+  { id: "p100000", price: 100000, tokens: 80000000 }
+] as const;
+
+const formatRupiah = (value: number) => new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(value);\nconst formatTokens = (value: number) => new Intl.NumberFormat("id-ID").format(value);\n\nconst navigation = [
   { name: "Dashboard", icon: Home },
   { name: "Noxa Music", icon: Disc3 },
   { name: "AI Workspace", icon: MessageSquare },
@@ -60,7 +69,8 @@ export default function HomePage() {
   const [libraryTab, setLibraryTab] = useState<"news" | "weather">("news");
   const [authSubmitting, setAuthSubmitting] = useState(false);
   const [profileImage, setProfileImage] = useState("");
-  const [preferredLanguage, setPreferredLanguage] = useState("id");\n  const [tokenBalance] = useState(0);
+  const [preferredLanguage, setPreferredLanguage] = useState("id");
+  const [tokenBalance] = useState(0);
   const [showTokenLimitModal, setShowTokenLimitModal] = useState(false);\n  const [selectedPackageId, setSelectedPackageId] = useState<string>("p25000");\n  const [topupOrderId, setTopupOrderId] = useState("");
   const isId = preferredLanguage === "id";
   const tr = (id: string, en: string) => isId ? id : en;
