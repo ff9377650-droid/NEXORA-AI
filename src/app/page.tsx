@@ -39,22 +39,22 @@ function renderRichText(source: string) {
       return <pre className="assistant-code-block" key={blockIndex}><div className="assistant-code-head"><span>{language || "CODE"}</span><button type="button" onClick={() => navigator.clipboard?.writeText(code)}>Salin kode</button></div><code>{code}</code></pre>;
     }
     return block.split("\n").map((line, lineIndex) => {
-      if (!line.trim()) return <div className="assistant-rich-spacer" key={blockIndex + "-" + lineIndex} />;
-      const imageMatch = line.match(/^!\\[([^\\]]*)\\]\\((https?:\\/\\/[^\\s)]+)\\)$/);
-      if (imageMatch) return <img className="assistant-output-image" key={blockIndex + "-" + lineIndex} src={imageMatch[2]} alt={imageMatch[1] || "Gambar dari AI"} loading="lazy" />;
-      const linkMatch = line.match(/^\\[([^\\]]+)\\]\\((https?:\\/\\/[^\\s)]+)\\)$/);
-      if (linkMatch) return <p key={blockIndex + "-" + lineIndex}><a href={linkMatch[2]} target="_blank" rel="noopener noreferrer">{linkMatch[1]}</a></p>;
-      const pieces = line.split(/(\\*\\*.*?\\*\\*|`[^`]+`|https?:\\/\\/[^\\s]+)/g);
-      return <p key={blockIndex + "-" + lineIndex}>{pieces.map((piece, pieceIndex) => {
+      const key = blockIndex + "-" + lineIndex;
+      if (!line.trim()) return <div className="assistant-rich-spacer" key={key} />;
+      const imageMatch = line.match(/^!\[([^\]]*)\]\((https?:\/\/[^\s)]+)\)$/);
+      if (imageMatch) return <img className="assistant-output-image" key={key} src={imageMatch[2]} alt={imageMatch[1] || "Gambar dari AI"} loading="lazy" />;
+      const linkMatch = line.match(/^\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)$/);
+      if (linkMatch) return <p key={key}><a href={linkMatch[2]} target="_blank" rel="noopener noreferrer">{linkMatch[1]}</a></p>;
+      const pieces = line.split(/(\*\*.*?\*\*|`[^`]+`|https?:\/\/[^\s]+)/g);
+      return <p key={key}>{pieces.map((piece, pieceIndex) => {
         if (piece.startsWith("**") && piece.endsWith("**")) return <strong key={pieceIndex}>{piece.slice(2, -2)}</strong>;
         if (piece.startsWith("`") && piece.endsWith("`")) return <code className="assistant-inline-code" key={pieceIndex}>{piece.slice(1, -1)}</code>;
-        if (/^https?:\\/\\//.test(piece)) return <a key={pieceIndex} href={piece} target="_blank" rel="noopener noreferrer">{piece}</a>;
+        if (/^https?:\/\//.test(piece)) return <a key={pieceIndex} href={piece} target="_blank" rel="noopener noreferrer">{piece}</a>;
         return piece;
       })}</p>;
     });
   });
 }
-
 function AssistantContent({ content }: { content: string | ChatContentPart[] }) {
   if (typeof content === "string") return <div className="assistant-rich-content">{renderRichText(content)}</div>;
   return <div className="assistant-rich-content">{content.map((part, index) => {
