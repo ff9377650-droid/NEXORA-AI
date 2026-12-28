@@ -41,8 +41,13 @@ function cors(req, res) {
 }
 
 async function loadProviderModels(provider, config) {
-  if (!config.apiKey || (provider === "cloudflare" && !process.env.CLOUDFLARE_ACCOUNT_ID)) {
-    return { provider, label: config.label, configured: false, models: [] };
+  // BangunWeb publishes its model catalog publicly; do not hide it when the
+  // server key is absent. Chat requests still require the key in chat.js.
+  if (provider !== "bangunweb" && !config.apiKey) {
+    return { provider, label: config.label, configured: false, count: 0, models: [] };
+  }
+  if (provider === "cloudflare" && !process.env.CLOUDFLARE_ACCOUNT_ID) {
+    return { provider, label: config.label, configured: false, count: 0, models: [] };
   }
 
   if (provider === "cloudflare") {
@@ -64,7 +69,7 @@ async function loadProviderModels(provider, config) {
   const endpoint = `${config.baseUrl}/models`;
   const response = await fetch(endpoint, {
     headers: {
-      Authorization: `Bearer ${config.apiKey}`,
+      ...(config.apiKey ? { Authorization: `Bearer ${config.apiKey}` } : {}),
       Accept: "application/json"
     },
     signal: AbortSignal.timeout(20000)
@@ -79,8 +84,9 @@ async function loadProviderModels(provider, config) {
   const models = items
     .filter(item => {
       const outputs = item.architecture?.output_modalities;
-      return !outputs || outputs.includes("text") ||
-        item.bangunweb?.kind === "mode";
+      const kind = String(item.bangunweb?.kind || "").toLowerCase();
+      return !outputs || outputs.some(value => String(value).toLowerCase() === "text") ||
+        kind === "text" || kind === "mode";
     })
     .map(item => {
       const rawId = String(item.id || item.name || "").replace(/^models\//, "");
@@ -126,7 +132,7 @@ module.exports = async function handler(req, res) {
     }));
 
     const models = entries.flatMap(entry => entry.models || []);
-    res.setHeader("Cache-Control", "public, s-maxage=300, stale-while-revalidate=600");
+    res.setHeader("Cache-Control", "no-store, max-age=0");
     return res.status(200).json({
       success: true,
       count: models.length,
