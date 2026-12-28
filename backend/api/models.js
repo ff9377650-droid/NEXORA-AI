@@ -52,12 +52,10 @@ async function loadProviderModels(provider, config) {
 
   if (provider === "cloudflare") {
     const curated = [
-      ["@cf/moonshotai/kimi-k2.7-code", "Kimi K2.7 Code"],
-      ["@cf/zai-org/glm-4.7-flash", "GLM 4.7 Flash"],
+      ["@cf/google/gemma-4-26b-a4b-it", "Gemma 4 26B"],
       ["@cf/openai/gpt-oss-120b", "GPT OSS 120B"],
       ["@cf/openai/gpt-oss-20b", "GPT OSS 20B"],
-      ["@cf/meta/llama-3.3-70b-instruct-fp8-fast", "Llama 3.3 70B Instruct"],
-      ["@cf/qwen/qwen3-30b-a3b-fp8", "Qwen 3 30B"]
+      ["@cf/meta/llama-3.1-8b-instruct", "Llama 3.1 8B Instruct"]
     ];
     return {
       provider, label: config.label, configured: true, count: curated.length,
