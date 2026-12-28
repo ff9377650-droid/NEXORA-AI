@@ -20,14 +20,14 @@ function cors(req,res) {
   return true;
 }
 async function authUser(req){
-  const token=String(req.headers.authorization||"").replace(/^Bearer\\s+/i,"");
+  const token=String(req.headers.authorization||"").replace(/^Bearer\s+/i,"");
   if(!URL||!ANON||!token)return null;
-  const r=await fetch(URL.replace(/\\/$/,"")+"/auth/v1/user",{headers:{apikey:ANON,Authorization:"Bearer "+token},signal:AbortSignal.timeout(12000)});
+  const r=await fetch(URL.replace(/\/$/,"")+"/auth/v1/user",{headers:{apikey:ANON,Authorization:"Bearer "+token},signal:AbortSignal.timeout(12000)});
   return r.ok?r.json():null;
 }
 async function db(path,options={}){
   if(!URL||!SERVICE)throw new Error("SUPABASE_URL atau SUPABASE_SERVICE_ROLE_KEY belum dikonfigurasi.");
-  const r=await fetch(URL.replace(/\\/$/,"")+"/rest/v1/"+path,{...options,headers:{apikey:SERVICE,Authorization:"Bearer "+SERVICE,"Content-Type":"application/json",...(options.headers||{})},signal:AbortSignal.timeout(15000)});
+  const r=await fetch(URL.replace(/\/$/,"")+"/rest/v1/"+path,{...options,headers:{apikey:SERVICE,Authorization:"Bearer "+SERVICE,"Content-Type":"application/json",...(options.headers||{})},signal:AbortSignal.timeout(15000)});
   const raw=await r.text();let data=null;try{data=raw?JSON.parse(raw):null;}catch{data={message:raw};}
   if(!r.ok)throw new Error(data?.message||data?.hint||"Database request failed");
   return data;
@@ -75,13 +75,13 @@ module.exports=async function handler(req,res){
         db("nexora_topup_orders?select=*&order=created_at.desc&limit=200"),
         db("nexora_profiles?select=user_id,role,created_at&order=created_at.desc&limit=500"),
         db("nexora_wallets?select=user_id,token_balance&limit=500"),
-        fetch(URL.replace(/\\/$/,"")+"/auth/v1/admin/users?page=1&per_page=500",{headers:{apikey:SERVICE,Authorization:"Bearer "+SERVICE},signal:AbortSignal.timeout(15000)})
+        fetch(URL.replace(/\/$/,"")+"/auth/v1/admin/users?page=1&per_page=500",{headers:{apikey:SERVICE,Authorization:"Bearer "+SERVICE},signal:AbortSignal.timeout(15000)})
       ]);
       const authData=authRes.ok?await authRes.json():{users:[]};
       const users=(authData.users||[]).map(a=>({id:a.id,email:a.email,created_at:a.created_at,last_sign_in_at:a.last_sign_in_at,banned_until:a.banned_until||null,role:profiles.find(p=>p.user_id===a.id)?.role||"user",token_balance:wallets.find(w=>w.user_id===a.id)?.token_balance||0}));
       const proofEntries=await Promise.all((orders||[]).filter(o=>o.proof_path).map(async o=>{
-        const r=await fetch(URL.replace(/\\/$/,"")+"/storage/v1/object/sign/nexora-payment-proofs/"+o.proof_path.split("/").map(encodeURIComponent).join("/"),{method:"POST",headers:{apikey:SERVICE,Authorization:"Bearer "+SERVICE,"Content-Type":"application/json"},body:JSON.stringify({expiresIn:3600})});
-        const d=r.ok?await r.json():{};return [o.id,d.signedURL?URL.replace(/\\/$/,"")+"/storage/v1"+d.signedURL:null];
+        const r=await fetch(URL.replace(/\/$/,"")+"/storage/v1/object/sign/nexora-payment-proofs/"+o.proof_path.split("/").map(encodeURIComponent).join("/"),{method:"POST",headers:{apikey:SERVICE,Authorization:"Bearer "+SERVICE,"Content-Type":"application/json"},body:JSON.stringify({expiresIn:3600})});
+        const d=r.ok?await r.json():{};return [o.id,d.signedURL?URL.replace(/\/$/,"")+"/storage/v1"+d.signedURL:null];
       }));
       return res.status(200).json({success:true,orders:orders||[],users,proofUrls:Object.fromEntries(proofEntries)});
     }
