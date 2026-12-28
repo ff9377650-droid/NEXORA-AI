@@ -34,9 +34,11 @@ function renderRichText(source: string) {
   return blocks.map((block, blockIndex) => {
     if (blockIndex % 2 === 1) {
       const firstLine = block.indexOf("\n");
-      const language = firstLine >= 0 ? block.slice(0, firstLine).trim() : "";
+      const language = firstLine >= 0 ? block.slice(0, firstLine).trim().toLowerCase() : "";
       const code = firstLine >= 0 ? block.slice(firstLine + 1) : block;
-      return <pre className="assistant-code-block" key={blockIndex}><div className="assistant-code-head"><span>{language || "CODE"}</span><button type="button" onClick={() => navigator.clipboard?.writeText(code)}>Salin kode</button></div><code>{code}</code></pre>;
+      const canPreview = language === "html" || language === "htm" || /<(!doctype html|html|body|div|main|section|style)/i.test(code);
+      const previewDocument = canPreview ? (/<html[\\s>]/i.test(code) ? code : "<!doctype html><html><head><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><style>body{font-family:Arial,sans-serif;padding:16px;color:#172033}*{box-sizing:border-box}</style></head><body>" + code + "</body></html>") : "";
+      return <div className="assistant-code-wrap" key={blockIndex}><pre className="assistant-code-block"><div className="assistant-code-head"><span>{language || "CODE"}</span><button type="button" onClick={() => navigator.clipboard?.writeText(code)}>Salin kode</button></div><code>{code}</code></pre>{canPreview && <details className="assistant-code-preview"><summary>Lihat preview</summary><iframe title="Preview kode" sandbox="allow-scripts" srcDoc={previewDocument} loading="lazy" /> </details>}</div>;
     }
     return block.split("\n").map((line, lineIndex) => {
       const key = blockIndex + "-" + lineIndex;
@@ -537,6 +539,39 @@ export default function HomePage() {
     }
   }
 
+  async function executeAssistantImageAction(rawAnswer: string, accessToken: string): Promise<ChatMessage | null> {
+    let action: any;
+    try {
+      const cleaned = rawAnswer.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
+      action = JSON.parse(cleaned);
+    } catch { return null; }
+    if (action?.action !== "dalle.text2im") return null;
+    let prompt = "";
+    try {
+      const input = typeof action.action_input === "string" ? JSON.parse(action.action_input) : action.action_input;
+      prompt = String(input?.prompt || action.prompt || "").trim();
+    } catch { prompt = String(action.prompt || "").trim(); }
+    if (!prompt) throw new Error("Perintah gambar diterima, tetapi prompt gambar tidak ditemukan.");
+    let available = imageModels;
+    if (!available.length) {
+      const base = (process.env.NEXT_PUBLIC_NEXORA_API_URL || "https://nexora-backend-mocha.vercel.app").replace(/\/$/, "");
+      const catalogResponse = await fetch(base + "/api/image-models");
+      const catalog = await catalogResponse.json();
+      if (!catalogResponse.ok) throw new Error(catalog.error || "Katalog model gambar tidak tersedia.");
+      available = Array.isArray(catalog.models) ? catalog.models : [];
+      setImageModels(available);
+    }
+    const selectedImageModel = available.find((item: ImageModel) => item.outputModalities?.includes("image")) || available[0];
+    if (!selectedImageModel) throw new Error("Belum ada model gambar yang tersedia. Periksa OPENROUTER_API_KEY di backend.");
+    const base = (process.env.NEXT_PUBLIC_NEXORA_API_URL || "https://nexora-backend-mocha.vercel.app").replace(/\/$/, "");
+    const imageResponse = await fetch(base + "/api/generate-image", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + accessToken }, body: JSON.stringify({ model: selectedImageModel.id, prompt, resolution: "1K" }) });
+    const imageResult = await imageResponse.json();
+    if (!imageResponse.ok) throw new Error(imageResult.error || "Model gagal membuat gambar.");
+    const item = imageResult.data?.[0];
+    const imageUrl = item?.url || (item?.b64_json ? "data:image/png;base64," + item.b64_json : "");
+    if (!imageUrl) throw new Error("Provider tidak mengembalikan gambar. Coba model gambar lain.");
+    return { role: "assistant", content: [{ type: "text", text: "Gambar berhasil dibuat menggunakan " + selectedImageModel.name + "." }, { type: "image_url", image_url: { url: imageUrl } }] };
+  }
   async function sendMessage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const prompt = message.trim();
@@ -587,7 +622,12 @@ export default function HomePage() {
       const answer = payload.assistantContent ?? payload.choices?.[0]?.message?.content;
       const validAnswer = typeof answer === "string" ? !!answer.trim() : Array.isArray(answer) && answer.length > 0;
       if (!validAnswer) throw new Error("Provider tidak mengembalikan jawaban.");
-      const completed: ChatMessage[] = [...nextMessages, { role: "assistant", content: answer }];
+      let assistantMessage: ChatMessage = { role: "assistant", content: answer };
+      if (typeof answer === "string") {
+        const imageAction = await executeAssistantImageAction(answer, sessionData.session.access_token);
+        if (imageAction) assistantMessage = imageAction;
+      }
+      const completed: ChatMessage[] = [...nextMessages, assistantMessage];
       setChatMessages(completed);
       const sessionId = activeChatId || `chat-${Date.now()}`;
       const existing = chats.find(chat => chat.id === sessionId);
