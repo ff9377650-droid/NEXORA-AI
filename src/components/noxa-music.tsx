@@ -356,6 +356,20 @@ export function NoxaMusicPanel() {
     const audio = audioRef.current;
     if (!audio || !active) return;
 
+    if (Capacitor.isNativePlatform()) {
+      try {
+        if (playing) {
+          await NoxaPlayback.pause();
+          setPlaying(false);
+        } else {
+          await NoxaPlayback.play({ url: active.url, title: active.title, artist: active.artist });
+          setPlaying(true);
+        }
+      } catch {
+        setPlaying(false);
+      }
+      return;
+    }
     if (playing) {
       audio.pause();
       setPlaying(false);
@@ -372,6 +386,13 @@ export function NoxaMusicPanel() {
   function selectTrack(index: number) {
     setCurrent(index);
     setPlaying(false);
+    const track = tracks[index];
+    if (Capacitor.isNativePlatform() && track) {
+      void NoxaPlayback.play({ url: track.url, title: track.title, artist: track.artist })
+        .then(() => setPlaying(true))
+        .catch(() => setPlaying(false));
+      return;
+    }
     setTimeout(() => {
       void audioRef.current?.play().then(() => setPlaying(true)).catch(() => {});
     }, 100);
