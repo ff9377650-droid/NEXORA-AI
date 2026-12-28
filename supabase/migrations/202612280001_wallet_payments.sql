@@ -90,14 +90,14 @@ create policy "Users read own payment proof" on storage.objects for select to au
 using (bucket_id = 'nexora-payment-proofs' and (storage.foldername(name))[1] = auth.uid()::text);
 
 create or replace function public.nexora_admin_review_topup(
-  p_order_id uuid, p_status text, p_tokens bigint default null, p_note text default null
+  p_order_id uuid, p_status text, p_tokens bigint default null, p_note text default null, p_admin_id uuid default null
 ) returns jsonb
 language plpgsql security definer set search_path = public
 as $$
 declare
   v_order public.nexora_topup_orders%rowtype;
   v_balance bigint;
-  v_admin uuid := auth.uid();
+  v_admin uuid := coalesce(p_admin_id, auth.uid());
   v_credit bigint;
 begin
   if v_admin is null or not exists (
@@ -129,8 +129,8 @@ begin
 end;
 $$;
 
-revoke all on function public.nexora_admin_review_topup(uuid,text,bigint,text) from public;
-grant execute on function public.nexora_admin_review_topup(uuid,text,bigint,text) to authenticated;
+revoke all on function public.nexora_admin_review_topup(uuid,text,bigint,text,uuid) from public;
+grant execute on function public.nexora_admin_review_topup(uuid,text,bigint,text,uuid) to service_role;
 
 create or replace function public.nexora_is_admin()
 returns boolean language sql stable security definer set search_path = public
