@@ -4,15 +4,22 @@ const PROVIDERS = {
     baseUrl: "https://router.bangunweb.com/v1",
     apiKey: process.env.BANGUNWEB_API_KEY
   },
-  openrouter: {
-    label: "OpenRouter",
-    baseUrl: "https://openrouter.ai/api/v1",
-    apiKey: process.env.OPENROUTER_API_KEY
-  },
   groq: {
     label: "Groq",
     baseUrl: "https://api.groq.com/openai/v1",
     apiKey: process.env.GROQ_API_KEY
+  },
+  cloudflare: {
+    label: "Cloudflare Workers AI",
+    baseUrl: process.env.CLOUDFLARE_ACCOUNT_ID
+      ? `https://api.cloudflare.com/client/v4/accounts/${process.env.CLOUDFLARE_ACCOUNT_ID}/ai/v1`
+      : "",
+    apiKey: process.env.CLOUDFLARE_API_TOKEN || process.env.CLOUDFLARE_API_KEY
+  },
+  gemini: {
+    label: "Google AI Studio",
+    baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
+    apiKey: process.env.GOOGLE_AI_STUDIO_API_KEY || process.env.GEMINI_API_KEY
   }
 };
 
@@ -159,27 +166,19 @@ module.exports = async function handler(req, res) {
     }
 
     const maxTokens = Math.min(Math.max(Number(body.max_tokens) || 1024, 1), 4096);
-    const requestBody = { model, messages, max_tokens: maxTokens };
     if (body.web_search || body.deep_research) {
-      if (provider !== "openrouter") return res.status(400).json({ error: "Web Search dan Deep Research saat ini tersedia untuk model OpenRouter. Pilih model OpenRouter." });
-      requestBody.tools = [{
-        type: "openrouter:web_search",
-        parameters: body.deep_research
-          ? { engine: "exa", mode: "deep", max_uses: 5, max_total_results: 20, search_context_size: "high" }
-          : { engine: "exa", max_uses: 2, max_total_results: 8, search_context_size: "medium" }
-      }];
-      requestBody.max_tool_calls = body.deep_research ? 8 : 3;
+      return res.status(400).json({
+        error: "Web Search dan Deep Research belum tersedia pada provider yang dipilih.",
+        code: "TOOL_UNAVAILABLE"
+      });
     }
-
-    const response = await fetch(config.baseUrl + "/chat/completions", {
+    const requestBody = { model, messages, max_tokens: maxTokens };
+    const requestUrl = config.baseUrl + "/chat/completions";
+    const response = await fetch(requestUrl, {
       method: "POST",
       headers: {
         Authorization: "Bearer " + config.apiKey,
-        "Content-Type": "application/json",
-        ...(provider === "openrouter" ? {
-          "HTTP-Referer": process.env.NEXORA_SITE_URL || "https://nexora-ai-nu-three.vercel.app",
-          "X-OpenRouter-Title": "NEXORA AI"
-        } : {})
+        "Content-Type": "application/json"
       },
       body: JSON.stringify(requestBody),
       signal: AbortSignal.timeout(110000)
