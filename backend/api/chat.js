@@ -17,11 +17,9 @@ const PROVIDERS = {
 };
 
 function cors(req, res) {
-  const origins = (process.env.NEXORA_ALLOWED_ORIGINS ||
-    "https://localhost,capacitor://localhost,http://localhost:3000")
-    .split(",").map(value => value.trim());
+  const defaults = "https://nexora-ai-nu-three.vercel.app,https://localhost,capacitor://localhost,http://localhost:3000";
+  const origins = (process.env.NEXORA_ALLOWED_ORIGINS || defaults).split(",").map(value => value.trim());
   const origin = req.headers.origin;
-
   if (origin && !origins.includes(origin)) return false;
   if (origin) {
     res.setHeader("Access-Control-Allow-Origin", origin);
@@ -36,78 +34,107 @@ async function verifyUser(req) {
   const supabaseUrl = process.env.SUPABASE_URL;
   const supabaseKey = process.env.SUPABASE_ANON_KEY;
   const authorization = req.headers.authorization || "";
-  const accessToken = authorization.startsWith("Bearer ")
-    ? authorization.slice(7)
-    : "";
-
+  const accessToken = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
   if (!supabaseUrl || !supabaseKey || !accessToken) return null;
-
-  const response = await fetch(
-    `${supabaseUrl.replace(/\/$/, "")}/auth/v1/user`,
-    {
-      headers: {
-        apikey: supabaseKey,
-        Authorization: `Bearer ${accessToken}`
-      },
-      signal: AbortSignal.timeout(15000)
-    }
-  );
+  const response = await fetch(`${supabaseUrl.replace(/\/$/, "")}/auth/v1/user`, {
+    headers: { apikey: supabaseKey, Authorization: `Bearer ${accessToken}` },
+    signal: AbortSignal.timeout(15000)
+  });
   if (!response.ok) return null;
   const user = await response.json();
   return user?.id ? user : null;
 }
 
-function sendProviderRequest(provider, model, messages, maxTokens) {
-  const config = PROVIDERS[provider];
-  return fetch(`${config.baseUrl}/chat/completions`, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${config.apiKey}`,
-      "Content-Type": "application/json",
-      ...(provider === "openrouter" ? {
-        "HTTP-Referer": process.env.NEXORA_SITE_URL || "https://nexora.ai",
-        "X-OpenRouter-Title": "NEXORA AI"
-      } : {})
-    },
-    body: JSON.stringify({
-      model,
-      messages,
-      max_tokens: maxTokens
-    }),
-    signal: AbortSignal.timeout(110000)
+function supabaseAdminHeaders() {
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!key) throw new Error("SUPABASE_SERVICE_ROLE_KEY belum dikonfigurasi.");
+  return { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" };
+}
+
+async function getWalletBalance(userId) {
+  const base = process.env.SUPABASE_URL?.replace(/\/$/, "");
+  if (!base) throw new Error("SUPABASE_URL belum dikonfigurasi.");
+  const response = await fetch(`${base}/rest/v1/nexora_wallets?user_id=eq.${encodeURIComponent(userId)}&select=token_balance&limit=1`, {
+    headers: supabaseAdminHeaders(), signal: AbortSignal.timeout(15000)
   });
+  if (!response.ok) throw new Error("Saldo token gagal diperiksa.");
+  const rows = await response.json();
+  return Number(rows?.[0]?.token_balance || 0);
+}
+
+async function chargeUsage(userId, tokens, model, promptTokens, completionTokens, costUsd) {
+  const base = process.env.SUPABASE_URL?.replace(/\/$/, "");
+  const response = await fetch(`${base}/rest/v1/rpc/nexora_charge_chat_usage`, {
+    method: "POST",
+    headers: { ...supabaseAdminHeaders(), Prefer: "return=representation" },
+    body: JSON.stringify({
+      p_user_id: userId,
+      p_tokens: tokens,
+      p_model: model,
+      p_prompt_tokens: promptTokens,
+      p_completion_tokens: completionTokens,
+      p_cost_usd: costUsd
+    }),
+    signal: AbortSignal.timeout(20000)
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    console.error("NEXORA wallet charge failed:", response.status, data);
+    throw new Error("Pemotongan saldo gagal. Jawaban tidak dapat dikirim; hubungi admin jika saldo berubah.");
+  }
+  return Array.isArray(data) ? data[0] : data;
+}
+
+// Wallet package baseline: Rp25.000 = 6.000.000 NEXORA tokens.
+// Estimated conversion: 1 IDR = 240 NEXORA tokens. Override USD/IDR in Vercel env.
+function estimateUsage(usage, provider) {
+  const promptTokens = Number(usage?.prompt_tokens);
+  const completionTokens = Number(usage?.completion_tokens);
+  if (!Number.isFinite(promptTokens) || !Number.isFinite(completionTokens) ||
+      promptTokens < 0 || completionTokens < 0) return null;
+
+  const usdIdr = Math.max(1, Number(process.env.NEXORA_USD_IDR) || 16000);
+  const tokensPerIdr = Math.max(1, Number(process.env.NEXORA_TOKENS_PER_IDR) || 240);
+  const reportedCost = Number(usage?.cost ?? usage?.total_cost);
+  let costUsd;
+  let pricingSource;
+
+  if (Number.isFinite(reportedCost) && reportedCost >= 0) {
+    costUsd = reportedCost;
+    pricingSource = "provider";
+  } else {
+    const defaultPromptRate = provider === "groq" ? 0.10 : 0.15;
+    const defaultCompletionRate = provider === "groq" ? 0.30 : 0.60;
+    const promptRate = Math.max(0, Number(process.env.NEXORA_EST_PROMPT_USD_PER_MILLION) || defaultPromptRate);
+    const completionRate = Math.max(0, Number(process.env.NEXORA_EST_COMPLETION_USD_PER_MILLION) || defaultCompletionRate);
+    costUsd = (promptTokens * promptRate + completionTokens * completionRate) / 1000000;
+    pricingSource = "estimated";
+  }
+
+  const chargedTokens = Math.max(1, Math.ceil(costUsd * usdIdr * tokensPerIdr));
+  return { promptTokens, completionTokens, costUsd, chargedTokens, pricingSource };
 }
 
 module.exports = async function handler(req, res) {
-  if (!cors(req, res)) {
-    return res.status(403).json({ error: "Origin not allowed" });
-  }
+  if (!cors(req, res)) return res.status(403).json({ error: "Origin not allowed" });
   if (req.method === "OPTIONS") return res.status(204).end();
-  if (req.method !== "POST") {
-    return res.status(405).json({ error: "Method not allowed" });
-  }
+  if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
 
   try {
     const user = await verifyUser(req);
-    if (!user) {
-      return res.status(401).json({ error: "Authentication required or session expired" });
-    }
+    if (!user) return res.status(401).json({ error: "Authentication required or session expired" });
 
     const body = req.body || {};
     const modelRef = String(body.model || "");
     const separator = modelRef.indexOf(":");
-    if (separator < 1) {
-      return res.status(400).json({ error: "Model must include its provider prefix" });
-    }
+    if (separator < 1) return res.status(400).json({ error: "Model must include its provider prefix" });
 
     const provider = modelRef.slice(0, separator);
     const model = modelRef.slice(separator + 1);
     const config = PROVIDERS[provider];
     const messages = body.messages;
 
-    if (!config || !config.apiKey) {
-      return res.status(503).json({ error: `${config?.label || "Selected provider"} is not configured on the server` });
-    }
+    if (!config || !config.apiKey) return res.status(503).json({ error: `${config?.label || "Selected provider"} is not configured on the server` });
     if (!model || !Array.isArray(messages) || messages.length < 1 || messages.length > 40) {
       return res.status(400).json({ error: "Invalid model or messages" });
     }
@@ -123,16 +150,17 @@ module.exports = async function handler(req, res) {
         return false;
       });
     });
-    if (!validMessages) {
-      return res.status(400).json({ error: "Invalid message format" });
+    if (!validMessages) return res.status(400).json({ error: "Invalid message format" });
+
+    const balanceBefore = await getWalletBalance(user.id);
+    if (balanceBefore <= 0) {
+      return res.status(402).json({ error: "Token Anda habis. Silakan top up untuk melanjutkan.", code: "INSUFFICIENT_TOKENS", tokenBalance: balanceBefore });
     }
 
     const maxTokens = Math.min(Math.max(Number(body.max_tokens) || 1024, 1), 4096);
     const requestBody = { model, messages, max_tokens: maxTokens };
     if (body.web_search || body.deep_research) {
-      if (provider !== "openrouter") {
-        return res.status(400).json({ error: "Web Search dan Deep Research saat ini tersedia untuk model OpenRouter. Pilih model OpenRouter." });
-      }
+      if (provider !== "openrouter") return res.status(400).json({ error: "Web Search dan Deep Research saat ini tersedia untuk model OpenRouter. Pilih model OpenRouter." });
       requestBody.tools = [{
         type: "openrouter:web_search",
         parameters: body.deep_research
@@ -141,13 +169,14 @@ module.exports = async function handler(req, res) {
       }];
       requestBody.max_tool_calls = body.deep_research ? 8 : 3;
     }
+
     const response = await fetch(config.baseUrl + "/chat/completions", {
       method: "POST",
       headers: {
         Authorization: "Bearer " + config.apiKey,
         "Content-Type": "application/json",
         ...(provider === "openrouter" ? {
-          "HTTP-Referer": process.env.NEXORA_SITE_URL || "https://nexora.ai",
+          "HTTP-Referer": process.env.NEXORA_SITE_URL || "https://nexora-ai-nu-three.vercel.app",
           "X-OpenRouter-Title": "NEXORA AI"
         } : {})
       },
@@ -159,8 +188,33 @@ module.exports = async function handler(req, res) {
     if (!response.ok) {
       console.error(`${provider} provider error:`, response.status, result?.error?.message || "");
       return res.status(response.status >= 500 ? 502 : response.status).json({
-        error: result?.error?.message || `${config.label} request failed`,
-        provider
+        error: result?.error?.message || `${config.label} request failed`, provider
+      });
+    }
+
+    const answer = result.choices?.[0]?.message?.content;
+    if (typeof answer !== "string" || !answer.trim()) {
+      return res.status(502).json({ error: "Provider tidak mengembalikan jawaban yang dapat digunakan." });
+    }
+
+    const estimate = estimateUsage(result.usage, provider);
+    if (!estimate) {
+      return res.status(502).json({
+        error: "Provider tidak mengirim data pemakaian token. Saldo tidak dipotong; silakan coba model lain.",
+        code: "USAGE_UNAVAILABLE"
+      });
+    }
+
+    const charge = await chargeUsage(
+      user.id, estimate.chargedTokens, result.model || model,
+      estimate.promptTokens, estimate.completionTokens, estimate.costUsd
+    );
+    if (!charge?.success) {
+      return res.status(402).json({
+        error: "Saldo token tidak mencukupi untuk pemakaian model ini. Silakan top up.",
+        code: "INSUFFICIENT_TOKENS",
+        tokenBalance: Number(charge?.token_balance ?? balanceBefore),
+        requiredTokens: estimate.chargedTokens
       });
     }
 
@@ -171,11 +225,15 @@ module.exports = async function handler(req, res) {
       model: result.model || model,
       choices: result.choices || [],
       usage: result.usage || null,
+      chargedTokens: estimate.chargedTokens,
+      tokenBalance: Number(charge.token_balance),
+      estimatedCostUsd: estimate.costUsd,
+      pricingSource: estimate.pricingSource,
       annotations: result.choices?.[0]?.message?.annotations || [],
       webSearchRequests: result.usage?.server_tool_use_details?.web_search_requests || 0
     });
   } catch (error) {
     console.error("NEXORA chat error:", error?.message || error);
-    return res.status(502).json({ error: "AI service temporarily unavailable" });
+    return res.status(502).json({ error: error?.message || "AI service temporarily unavailable" });
   }
 };
