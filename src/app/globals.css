@@ -3033,3 +3033,17 @@ input:focus-visible {
 @media(prefers-reduced-motion:reduce){.token-limit-backdrop,.token-limit-modal,.token-limit-ring,.token-limit-pulse{animation:none!important}}
 
 .qris-payment-image{display:block;width:min(100%,360px);height:auto;margin:12px auto;padding:8px;border:1px solid #e2e8f0;border-radius:14px;background:#fff;object-fit:contain}
+
+
+/* Rich assistant output */
+.assistant-rich-content{display:grid;gap:7px;min-width:0;line-height:1.7;overflow-wrap:anywhere}
+.assistant-rich-content p{margin:0;white-space:pre-wrap}
+.assistant-rich-content a{color:#5274ad;text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere}
+.assistant-code-block{max-width:100%;margin:8px 0;padding:0;overflow:auto;border:1px solid #dce3ed;border-radius:12px;background:#111827;color:#e5e7eb}
+.assistant-code-head{position:sticky;left:0;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 12px;border-bottom:1px solid #374151;background:#1f2937;color:#aebbd0;font:600 10px/1.4 system-ui;letter-spacing:.8px;text-transform:uppercase}
+.assistant-code-head button{padding:5px 9px;border:1px solid #526078;border-radius:7px;background:#334155;color:#fff;font-size:11px;cursor:pointer}
+.assistant-code-block>code{display:block;padding:14px;white-space:pre;tab-size:2;font:12px/1.65 ui-monospace,SFMono-Regular,Consolas,monospace}
+.assistant-inline-code{padding:2px 5px;border-radius:5px;background:#e9edf4;color:#31435f;font: .9em ui-monospace,monospace}
+.assistant-output-image{display:block;width:auto;max-width:min(100%,560px);max-height:520px;object-fit:contain;border:1px solid #e0e6ef;border-radius:13px;margin:6px 0}
+.assistant-file-download{display:inline-flex;align-items:center;max-width:100%;padding:10px 13px;border:1px solid #dbe3ee;border-radius:10px;background:#f6f8fb;color:#304766;text-decoration:none;font-size:13px;font-weight:650;overflow-wrap:anywhere}
+.assistant-rich-spacer{height:3px}
