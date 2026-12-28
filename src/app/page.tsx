@@ -746,7 +746,8 @@ export default function HomePage() {
           {section === "Profil" && (
             <div className="content-card">
               <div className="page-heading"><div><span className="eyebrow">{tr("AKUN", "ACCOUNT")}</span><h1>{tr("Profil", "Profile")}</h1><p>{tr("Informasi akun lokal Anda.", "Your local preview account information.")}</p></div></div>
-              <div className="profile-panel">\n                <button type="button" className="token-profile-card" onClick={() => setSection("Saldo Token")}><span className="token-profile-icon"><Wallet size={22} /></span><span className="token-profile-copy"><small>SALDO TOKEN</small><strong>{formatTokens(tokenBalance)} TOKEN</strong><em>Lihat saldo dan top up</em></span><ArrowUpRight size={20} /></button>
+              <div className="profile-panel">
+                <button type="button" className="token-profile-card" onClick={() => setSection("Saldo Token")}><span className="token-profile-icon"><Wallet size={22} /></span><span className="token-profile-copy"><small>SALDO TOKEN</small><strong>{formatTokens(tokenBalance)} TOKEN</strong><em>Lihat saldo dan top up</em></span><ArrowUpRight size={20} /></button>
                 <div className="profile-avatar">
                   {profileImage ? <img src={profileImage} alt="Foto profil" /> : name.charAt(0).toUpperCase()}
                 </div>
