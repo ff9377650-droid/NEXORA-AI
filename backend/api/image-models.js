@@ -18,29 +18,23 @@ async function verifyUser(req) {
   });
   return response.ok;
 }
-
+const IMAGE_MODELS = [
+  { id: "bwr-image", name: "BangunWeb Image" },
+  { id: "nano-banana-2", name: "Nano Banana 2" },
+  { id: "nano-banana-pro", name: "Nano Banana Pro" },
+  { id: "gpt-image-2", name: "GPT Image 2" },
+  { id: "grok-imagine", name: "Grok Imagine" },
+  { id: "grok-imagine-quality", name: "Grok Imagine Quality" },
+  { id: "grok-imagine-2.0", name: "Grok Imagine 2.0" },
+  { id: "qwen-image-3", name: "Qwen Image 3" },
+  { id: "seedream-5.5", name: "Seedream 5.5" },
+  { id: "z-image-turbo", name: "Z Image Turbo" }
+];
 module.exports = async function handler(req, res) {
   if (!cors(req, res, "GET")) return res.status(403).json({ error: "Origin not allowed" });
   if (req.method === "OPTIONS") return res.status(204).end();
   if (req.method !== "GET") return res.status(405).json({ error: "Method not allowed" });
-  if (!process.env.OPENROUTER_API_KEY) return res.status(503).json({ error: "OpenRouter is not configured" });
-  try {
-    const response = await fetch("https://openrouter.ai/api/v1/images/models", {
-      headers: { Authorization: "Bearer " + process.env.OPENROUTER_API_KEY },
-      signal: AbortSignal.timeout(20000)
-    });
-    const payload = await response.json().catch(() => ({}));
-    if (!response.ok) return res.status(502).json({ error: "Image model catalog unavailable" });
-    const models = (payload.data || []).map(item => ({
-      id: item.id, name: item.name || item.id,
-      inputModalities: item.architecture?.input_modalities || [],
-      outputModalities: item.architecture?.output_modalities || [],
-      supportedParameters: item.supported_parameters || []
-    }));
-    res.setHeader("Cache-Control", "public, s-maxage=300, stale-while-revalidate=600");
-    return res.status(200).json({ success: true, count: models.length, models });
-  } catch (error) {
-    console.error("Image model catalog:", error?.message || error);
-    return res.status(502).json({ error: "Image model catalog temporarily unavailable" });
-  }
+  if (!process.env.BANGUNWEB_API_KEY) return res.status(503).json({ error: "BANGUNWEB_API_KEY belum dikonfigurasi di backend Vercel." });
+  res.setHeader("Cache-Control", "public, s-maxage=300, stale-while-revalidate=600");
+  return res.status(200).json({ success: true, provider: "BangunWeb", count: IMAGE_MODELS.length, models: IMAGE_MODELS.map(x => ({ ...x, outputModalities: ["image"] })) });
 };
