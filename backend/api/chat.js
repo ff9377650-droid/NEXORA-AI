@@ -94,7 +94,8 @@ function estimateUsage(usage, provider) {
       promptTokens < 0 || completionTokens < 0) return null;
 
   const usdIdr = Math.max(1, Number(process.env.NEXORA_USD_IDR) || 16000);
-  const tokensPerIdr = Math.max(1, Number(process.env.NEXORA_TOKENS_PER_IDR) || 240);
+  // Lower default conversion from 240 to 60 tokens per IDR (about 75% lower charges).
+  const tokensPerIdr = Math.max(1, Number(process.env.NEXORA_TOKENS_PER_IDR) || 60);
   const reportedCost = Number(usage?.cost ?? usage?.total_cost);
   let costUsd;
   let pricingSource;
