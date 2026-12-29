@@ -12,7 +12,7 @@ async function verifyUser(req) {
   const url = process.env.SUPABASE_URL, key = process.env.SUPABASE_ANON_KEY;
   const auth = req.headers.authorization || "";
   if (!url || !key || !auth.startsWith("Bearer ")) return false;
-  const response = await fetch(url.replace(/\\/$/, "") + "/auth/v1/user", { headers: { apikey: key, Authorization: auth }, signal: AbortSignal.timeout(12000) });
+  const response = await fetch(url.replace(/\/$/, "") + "/auth/v1/user", { headers: { apikey: key, Authorization: auth }, signal: AbortSignal.timeout(12000) });
   return response.ok;
 }
 function imageItem(result) {
@@ -42,7 +42,7 @@ module.exports = async function handler(req, res) {
   if (req.method === "OPTIONS") return res.status(204).end();
   if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
   if (!(await verifyUser(req))) return res.status(401).json({ error: "Authentication required or session expired" });
-  const base=process.env.SUPABASE_URL?.replace(/\\/$/,"");
+  const base=process.env.SUPABASE_URL?.replace(/\/$/,"");
   const service=process.env.SUPABASE_SERVICE_ROLE_KEY;
   if(!base||!service)return res.status(503).json({error:"Konfigurasi database belum lengkap."});
   const userResponse=await fetch(base+"/auth/v1/user",{headers:{apikey:process.env.SUPABASE_ANON_KEY,Authorization:req.headers.authorization},signal:AbortSignal.timeout(12000)});
