@@ -222,6 +222,26 @@ export default function HomePage() {
 
   useEffect(() => {
     if (!loggedIn) return;
+    let cancelled=false;
+    const loadTierModels=async()=>{
+      try {
+        const {data}=await supabase.auth.getSession();
+        const token=data.session?.access_token;if(!token)return;
+        const base=(process.env.NEXT_PUBLIC_NEXORA_API_URL||"https://nexora-backend-mocha.vercel.app").replace(/\\/$/,"");
+        const response=await fetch(base+"/api/models",{headers:{Authorization:"Bearer "+token}});
+        const payload=await response.json();if(!response.ok)throw new Error(payload.error||"Model gagal dimuat.");
+        if(cancelled)return;
+        const available=Array.isArray(payload.models)?payload.models:[];setModels(available);
+        const current=available.some((model:AIModel)=>model.id===selectedModel);
+        if(!current&&available[0]){setSelectedModel(available[0].id);localStorage.setItem("nexora-model",available[0].id);}
+      } catch(error) { if(!cancelled)setNotice(error instanceof Error?error.message:"Katalog model gagal dimuat."); }
+    };
+    loadTierModels();
+    return ()=>{cancelled=true;};
+  }, [loggedIn,premiumAccess]);
+
+  useEffect(() => {
+    if (!loggedIn) return;
     refreshWallet();
     let cancelled = false;
     supabase.auth.getSession().then(({ data }) => {
