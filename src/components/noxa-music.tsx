@@ -348,8 +348,22 @@ export function NoxaMusicPanel() {
       downloadUrl: track.downloadUrl
     };
 
+    const nextIndex = tracks.length;
     setTracks(previous => [...previous, newTrack]);
-    selectTrack(tracks.length);
+    setCurrent(nextIndex);
+    setPlaying(false);
+    if (Capacitor.isNativePlatform()) {
+      try {
+        await NoxaPlayback.play({ url: newTrack.url, title: newTrack.title, artist: newTrack.artist });
+        setPlaying(true);
+      } catch {
+        setPlaying(false);
+      }
+    } else {
+      window.setTimeout(() => {
+        void audioRef.current?.play().then(() => setPlaying(true)).catch(() => setPlaying(false));
+      }, 150);
+    }
   }
 
   async function togglePlayback() {
@@ -537,9 +551,12 @@ export function NoxaMusicPanel() {
           <div className="noxa-search">
             <Search size={18}/>
             <input value={query} onChange={event => setQuery(event.target.value)} onKeyDown={event => {if(event.key === "Enter") void searchYouTube();}} placeholder="Lagu atau nama artis..."/>
-            <button type="button" className="noxa-outline-button" onClick={searchYouTube} disabled={youtubeLoading}>{youtubeLoading ? "Searching..." : "Search"}</button>
+            <button type="button" className="noxa-outline-button" onClick={searchYouTube} disabled={youtubeLoading}>{youtubeLoading ? "Searching..." : "Search YouTube"}</button>
+            <button type="button" className="noxa-outline-button" onClick={searchJamendo} disabled={jamendoLoading}>{jamendoLoading ? "Searching..." : "Search background music"}</button>
           </div>
           {youtubeError && <p className="noxa-helper">{youtubeError}</p>}
+          {jamendoError && <p className="noxa-helper">{jamendoError}</p>}
+          {jamendoLoading && <p className="noxa-helper">Mencari audio streaming yang dapat diputar langsung...</p>}
           {youtubeLoading && <p className="noxa-helper">Mencari video musik di YouTube...</p>}
           {youtubeResults.length > 0 && <div className="noxa-track-list noxa-youtube-results">
             <div className="noxa-section-heading"><div><h2>Search results</h2><p>{youtubeResults.length} hasil dari YouTube</p></div></div>
