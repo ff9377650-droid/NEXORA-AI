@@ -316,33 +316,6 @@ export default function HomePage() {
     const savedModel = localStorage.getItem("nexora-model");
     if (savedModel) setSelectedModel(savedModel);
 
-    const apiBase = (process.env.NEXT_PUBLIC_NEXORA_API_URL || "https://nexora-backend-mocha.vercel.app").replace(/\/$/, "");
-    if (apiBase) {
-      setModelsLoading(true);
-      supabase.auth.getSession().then(({ data: sessionData }) => {
-        const token = sessionData.session?.access_token;
-        if (!token) throw new Error("Sesi login tidak ditemukan.");
-        return fetch(`${apiBase}/api/models`, { headers: { Authorization: "Bearer " + token } });
-      })
-        .then(response => { if (!response.ok) throw new Error("Katalog model gagal dimuat."); return response.json(); })
-        .then(payload => {
-          const available: AIModel[] = Array.isArray(payload.models) ? payload.models : [];
-          setModels(available);
-          if (available.length > 0) {
-            const exists = available.some(model => model.id === (savedModel || selectedModel));
-            if (!exists) {
-              setSelectedModel(available[0].id);
-              localStorage.setItem("nexora-model", available[0].id);
-            }
-          }
-          if (available.length === 0) setNotice("Belum ada provider AI yang tersedia. Periksa API Key di backend Vercel.");
-        })
-        .catch(() => setNotice("Katalog model tidak dapat dimuat. Periksa koneksi backend NEXORA."))
-        .finally(() => setModelsLoading(false));
-    } else {
-      setNotice("Backend API belum dikonfigurasi. Tambahkan NEXT_PUBLIC_NEXORA_API_URL di Vercel.");
-    }
-
     try {
       const savedSessions = JSON.parse(localStorage.getItem("nexora-chat-sessions") || "null");
       if (Array.isArray(savedSessions)) {
