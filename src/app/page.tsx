@@ -195,8 +195,8 @@ export default function HomePage() {
   async function submitPaymentProof(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     if (!file || !activeOrder || proofBusy) return;
-    if (!["image/jpeg","image/png","image/webp","application/pdf"].includes(file.type) || file.size > 5 * 1024 * 1024) {
-      setNotice("Bukti harus JPG, PNG, WEBP, atau PDF dengan ukuran maksimal 5 MB.");
+    if (!["image/jpeg","image/png","image/webp","application/pdf"].includes(file.type) || file.size > 10 * 1024 * 1024) {
+      setNotice("Bukti harus JPG, PNG, WEBP, atau PDF dengan ukuran maksimal 10 MB.");
       event.target.value = ""; return;
     }
     setProofBusy(true); setNotice("");
@@ -290,8 +290,8 @@ export default function HomePage() {
       return;
     }
 
-    if (file.size > 1024 * 1024) {
-      setNotice("Ukuran foto maksimal 1 MB.");
+    if (file.size > 10 * 1024 * 1024) {
+      setNotice("Ukuran foto maksimal 10 MB.");
       event.target.value = "";
       return;
     }
@@ -479,7 +479,7 @@ export default function HomePage() {
     const files = Array.from(event.target.files || []);
     const accepted: ChatAttachment[] = [];
     for (const file of files) {
-      if (file.size > (file.type.startsWith("image/") ? 1500 * 1024 : 4 * 1024 * 1024)) { setNotice("File " + file.name + " melebihi batas ukuran yang diizinkan (gambar 1,5 MB; dokumen 4 MB)."); continue; }
+      if (file.size > 10 * 1024 * 1024) { setNotice("File " + file.name + " melebihi batas maksimal 10 MB."); continue; }
       const isImage = file.type.startsWith("image/");
       const isText = file.type.startsWith("text/") || /\\.(txt|md|csv|json)$/i.test(file.name);
       if (!isImage && !isText) { setNotice("Format " + file.name + " belum didukung. Gunakan gambar atau TXT, MD, CSV, JSON."); continue; }
