@@ -95,6 +95,7 @@ async function loadProviderModels(provider, config) {
       model: rawId,
       provider,
       providerName: config.label,
+      accessTier: provider === "bangunweb" ? "premium" : "free",
       name: item.name || item.id,
       created: item.created || null,
       description: item.description || "",
