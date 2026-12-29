@@ -53,17 +53,48 @@ async function isAdmin(userId) {
   if(!r.ok)throw new Error("Peran akun gagal diperiksa.");
   return (await r.json())?.[0]?.role==="admin";
 }
-async function charge(userId, billed, action, model, usage={}) {
-  const rate=Math.max(0,Number(process.env.NEXORA_BANGUNWEB_TOKEN_RATE)||0.1);
-  const tokens=Math.max(1,Math.ceil(billed*rate));
+async function getBillingRate(action, model) {
+  const base=process.env.SUPABASE_URL?.replace(/\/$/,"");
+  const safeModel=String(model||"*").replace(/[(),]/g,"");
+  const query=base+"/rest/v1/nexora_billing_rates?service_key=eq."+encodeURIComponent(action)+"&or=(model_key.eq."+encodeURIComponent(safeModel)+",model_key.eq.*)&select=*&order=model_key.desc&limit=2";
+  const r=await fetch(query,{headers:adminHeaders(),signal:AbortSignal.timeout(12000)});
+  if(!r.ok)throw new Error("Konfigurasi tarif billing gagal dibaca. Jalankan migrasi billing terbaru.");
+  const rows=await r.json();
+  return rows.find(x=>x.model_key===safeModel)||rows.find(x=>x.model_key==="*")||null;
+}
+function calculateCharge(rate, action, input, usage={}) {
+  if(!rate||!rate.enabled)throw new Error("Tarif untuk layanan/model ini belum diaktifkan oleh Super Admin.");
+  const n=(v)=>Math.max(0,Number(v)||0);
+  const base=n(rate.base_tokens), im=n(rate.input_multiplier), om=n(rate.output_multiplier);
+  const prompt=n(usage.prompt_tokens), completion=n(usage.completion_tokens);
+  let amount=base;
+  if(rate.billing_type==="text") amount+=prompt*im+completion*om;
+  else {
+    let quantity=1;
+    if(rate.billing_type==="per_image") quantity=n(input.n)||1;
+    else if(rate.billing_type==="per_character") quantity=String(input.input||"").length;
+    else if(rate.billing_type==="per_second") quantity=n(usage.duration_seconds||usage.duration||input.duration);
+    else if(rate.billing_type==="per_page") quantity=n(usage.pages)||1;
+    else if(rate.billing_type==="per_input_token") quantity=prompt||n(usage.total_tokens);
+    else if(rate.billing_type==="per_text_unit") {
+      const docs=Array.isArray(input.documents)?input.documents.join(" "):String(input.query||"");
+      quantity=Math.ceil(docs.length/Math.max(1,n(rate.unit_size)));
+    } else if(rate.billing_type==="per_song"||rate.billing_type==="per_call") quantity=1;
+    amount+=Math.ceil(quantity/Math.max(0.000001,n(rate.unit_size)))*n(rate.unit_tokens);
+  }
+  return Math.max(0,Math.ceil(amount));
+}
+async function charge(userId, tokens, action, model, usage={}) {
+  if(!Number.isSafeInteger(tokens)||tokens<0)throw new Error("Perhitungan tagihan tidak valid.");
   const base=process.env.SUPABASE_URL?.replace(/\/$/,"");
   const r=await fetch(base+"/rest/v1/rpc/nexora_charge_chat_usage",{method:"POST",headers:{...adminHeaders(),Prefer:"return=representation"},body:JSON.stringify({
     p_user_id:userId,p_tokens:tokens,p_model:"bangunweb:"+String(model||action),
     p_prompt_tokens:Number(usage.prompt_tokens||0),p_completion_tokens:Number(usage.completion_tokens||0),p_cost_usd:0
   }),signal:AbortSignal.timeout(20000)});
   const data=await r.json().catch(()=>({}));
-  if(!r.ok)throw new Error("Jawaban berhasil dibuat, tetapi pencatatan saldo NEXORA gagal. Hubungi admin sebelum mengulangi permintaan.");
-  return {tokens,data:Array.isArray(data)?data[0]:data};
+  const result=Array.isArray(data)?data[0]:data;
+  if(!r.ok||result?.success===false)throw new Error(result?.insufficient?"Saldo token tidak cukup untuk tagihan ini.":"Pencatatan/pemotongan saldo NEXORA gagal.");
+  return {tokens,data:result};
 }
 function safeJson(value){return value&&typeof value==="object"?value:{};}
 module.exports=async function handler(req,res) {
@@ -74,6 +105,24 @@ module.exports=async function handler(req,res) {
     const user=await authenticate(req);
     if(!user?.id)return res.status(401).json({error:"Silakan login kembali."});
     const action=String(req.method==="GET"?(req.query?.action||""):(req.body?.action||""));
+    if(action==="billing_rates") {
+      if(!await isAdmin(user.id))return res.status(403).json({error:"Hanya Super Admin yang dapat mengatur tarif."});
+      const base=process.env.SUPABASE_URL?.replace(/\/$/,"");
+      if(req.method==="GET") {
+        const r=await fetch(base+"/rest/v1/nexora_billing_rates?select=*&order=service_key.asc,model_key.asc",{headers:adminHeaders(),signal:AbortSignal.timeout(12000)});
+        const data=await r.json().catch(()=>[]);
+        if(!r.ok)return res.status(502).json({error:"Gagal memuat konfigurasi tarif."});
+        return res.status(200).json({success:true,rates:data});
+      }
+      const row=safeJson(req.body?.rate);
+      const allowed=["text","per_image","per_character","per_second","per_call","per_page","per_input_token","per_text_unit","per_song"];
+      if(!/^[a-z_]{2,40}$/.test(String(row.service_key||""))||!String(row.model_key||"*").trim()||!allowed.includes(row.billing_type)||![row.base_tokens,row.input_multiplier,row.output_multiplier,row.unit_tokens,row.unit_size].every(v=>v===undefined||Number.isFinite(Number(v))&&Number(v)>=0))return res.status(400).json({error:"Konfigurasi tarif tidak valid."});
+      const payload={service_key:String(row.service_key),model_key:String(row.model_key).slice(0,160),billing_type:row.billing_type,base_tokens:Number(row.base_tokens||0),input_multiplier:Number(row.input_multiplier||0),output_multiplier:Number(row.output_multiplier||0),unit_tokens:Number(row.unit_tokens||0),unit_size:Math.max(0.000001,Number(row.unit_size||1)),enabled:row.enabled===true,updated_by:user.id,updated_at:new Date().toISOString()};
+      const r=await fetch(base+"/rest/v1/nexora_billing_rates?on_conflict=service_key,model_key",{method:"POST",headers:{...adminHeaders(),Prefer:"resolution=merge-duplicates,return=representation"},body:JSON.stringify(payload),signal:AbortSignal.timeout(15000)});
+      const data=await r.json().catch(()=>({}));
+      if(!r.ok)return res.status(502).json({error:"Gagal menyimpan tarif.",details:data?.message});
+      return res.status(200).json({success:true,rate:Array.isArray(data)?data[0]:data});
+    }
     if(CATALOG.has(action)) {
       const access=await premiumAndBalance(user.id);
       if(!access.premium)return res.status(403).json({error:"Fitur BangunWeb Suite hanya tersedia untuk Premium.",code:"PREMIUM_REQUIRED"});
@@ -127,9 +176,10 @@ module.exports=async function handler(req,res) {
       const r=await fetch(BASE+route.path,{method:"POST",headers,body:form,signal:AbortSignal.timeout(240000)});
       const data=await r.json().catch(()=>({}));
       if(!r.ok)return res.status(r.status).json({error:data?.error?.message||data?.message||"Transkripsi gagal."});
-      const billed=Number(r.headers.get("x-bwr-billed-tokens")||r.headers.get("x-bwr-tokens-billed")||data?.usage?.billed_tokens||0);
-      let charged=null;if(billed>0)charged=await charge(user.id,billed,action,input.model,data.usage||{});
-      return res.status(200).json({success:true,result:data,usage:data.usage||null,nexoraTokensCharged:charged?.tokens||0});
+      const rate=await getBillingRate(action,input.model);
+      const tokens=calculateCharge(rate,action,input,data.usage||{});
+      const charged=await charge(user.id,tokens,action,input.model,data.usage||{});
+      return res.status(200).json({success:true,result:data,usage:data.usage||null,nexoraTokensCharged:charged.tokens});
     } else {
       const payload={...input};delete payload.action;delete payload.fileBase64;delete payload.filename;delete payload.mimeType;
       body=JSON.stringify(payload);headers["Content-Type"]="application/json";
@@ -142,10 +192,10 @@ module.exports=async function handler(req,res) {
     else if(action==="speech"){const b=Buffer.from(await r.arrayBuffer());data={success:true,mimeType:contentType||"audio/mpeg",base64:b.toString("base64")};}
     else data={text:await r.text()};
     if(!r.ok||data?.error)return res.status(r.status>=400?r.status:502).json({error:data?.error?.message||data?.error||data?.message||"Permintaan BangunWeb gagal.",providerError:true,tokenCharged:false});
-    const billed=Number(r.headers.get("x-bwr-billed-tokens")||r.headers.get("x-bwr-tokens-billed")||data?.usage?.billed_tokens||0);
-    let charged=null;
-    if(billed>0)charged=await charge(user.id,billed,action,input.model,data?.usage||{});
-    return res.status(200).json({success:true,result:data,usage:data?.usage||null,requestId:r.headers.get("x-bwr-request-id"),billedTokens:billed,nexoraTokensCharged:charged?.tokens||0});
+    const rate=await getBillingRate(action,input.model);
+    const tokens=calculateCharge(rate,action,input,data?.usage||{});
+    const charged=await charge(user.id,tokens,action,input.model,data?.usage||{});
+    return res.status(200).json({success:true,result:data,usage:data?.usage||null,requestId:r.headers.get("x-bwr-request-id"),nexoraTokensCharged:charged.tokens});
   } catch(error) {
     console.error("NEXORA BangunWeb Suite:",error?.message||error);
     return res.status(502).json({error:error?.name==="TimeoutError"?"BangunWeb terlalu lama merespons. Coba lagi beberapa saat.":error?.message||"Layanan BangunWeb sementara tidak tersedia.",tokenCharged:false});
