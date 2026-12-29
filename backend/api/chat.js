@@ -64,6 +64,16 @@ async function getWalletBalance(userId) {
   return Number(rows?.[0]?.token_balance || 0);
 }
 
+async function hasPremiumAccess(userId) {
+  const base = process.env.SUPABASE_URL?.replace(/\\/$/, "");
+  const response = await fetch(`${base}/rest/v1/nexora_topup_orders?user_id=eq.${encodeURIComponent(userId)}&status=eq.approved&amount_idr=gte.25000&select=id&limit=1`, {
+    headers: supabaseAdminHeaders(), signal: AbortSignal.timeout(12000)
+  });
+  if (!response.ok) throw new Error("Status akses premium gagal diperiksa.");
+  const rows = await response.json();
+  return Array.isArray(rows) && rows.length > 0;
+}
+
 async function chargeUsage(userId, tokens, model, promptTokens, completionTokens, costUsd) {
   const base = process.env.SUPABASE_URL?.replace(/\/$/, "");
   const response = await fetch(`${base}/rest/v1/rpc/nexora_charge_chat_usage`, {
@@ -138,6 +148,9 @@ module.exports = async function handler(req, res) {
     const messages = body.messages;
 
     if (!config || !config.apiKey) return res.status(503).json({ error: `${config?.label || "Selected provider"} is not configured on the server` });
+    if (provider === "bangunweb" && !(await hasPremiumAccess(user.id))) {
+      return res.status(403).json({ error: "Model BangunWeb termasuk fitur Premium. Lakukan top up minimal Rp25.000 untuk membuka akses permanen.", code: "PREMIUM_REQUIRED", premiumMinimumIdr: 25000 });
+    }
     if (!model || !Array.isArray(messages) || messages.length < 1 || messages.length > 40) {
       return res.status(400).json({ error: "Invalid model or messages" });
     }
