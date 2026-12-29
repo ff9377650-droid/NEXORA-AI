@@ -22,21 +22,6 @@ function imageItem(result) {
   const b64 = item.b64_json || item.base64 || item.image;
   return url || b64 ? { url, ...(b64 ? { b64_json: b64 } : {}), media_type: item.media_type || item.mime_type || "image/png" } : null;
 }
-async function runcomputerGenerate(model, prompt, size) {
-  const key = process.env.RUNCOMPUTER_API_KEY;
-  if (!key) throw new Error("RUNCOMPUTER_API_KEY belum dikonfigurasi.");
-  const response = await fetch("https://api.runcomputer.id/v1/images/generations", {
-    method: "POST",
-    headers: { Authorization: "Bearer " + key, "Content-Type": "application/json" },
-    body: JSON.stringify({ model, prompt, size, n: 1 }),
-    signal: AbortSignal.timeout(150000)
-  });
-  const result = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(result?.error?.message || result?.message || "Runcomputer gagal membuat gambar (HTTP " + response.status + ").");
-  const item = imageItem(result);
-  if (!item) throw new Error("Runcomputer tidak mengembalikan file gambar.");
-  return { item, usage: result.usage || null };
-}
 async function bangunwebGenerate(model, prompt, size) {
   const key = process.env.BANGUNWEB_API_KEY;
   if (!key) throw new Error("BANGUNWEB_API_KEY belum dikonfigurasi untuk provider cadangan.");
@@ -57,28 +42,27 @@ module.exports = async function handler(req, res) {
   if (req.method === "OPTIONS") return res.status(204).end();
   if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
   if (!(await verifyUser(req))) return res.status(401).json({ error: "Authentication required or session expired" });
+  const base=process.env.SUPABASE_URL?.replace(/\\/$/,"");
+  const service=process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if(!base||!service)return res.status(503).json({error:"Konfigurasi database belum lengkap."});
+  const userResponse=await fetch(base+"/auth/v1/user",{headers:{apikey:process.env.SUPABASE_ANON_KEY,Authorization:req.headers.authorization},signal:AbortSignal.timeout(12000)});
+  if(!userResponse.ok)return res.status(401).json({error:"Sesi login tidak valid."});
+  const user=await userResponse.json();
+  const premiumResponse=await fetch(base+"/rest/v1/nexora_topup_orders?user_id=eq."+encodeURIComponent(user.id)+"&status=eq.approved&amount_idr=gte.25000&select=id&limit=1",{headers:{apikey:service,Authorization:"Bearer "+service},signal:AbortSignal.timeout(12000)});
+  if(!premiumResponse.ok)return res.status(503).json({error:"Status premium gagal diperiksa."});
+  if(!(await premiumResponse.json()).length)return res.status(403).json({error:"Pembuatan gambar hanya tersedia untuk akun Premium. Top up minimal Rp25.000.",code:"PREMIUM_REQUIRED"});
   const body = req.body || {};
   const selected = String(body.model || "");
   const prompt = String(body.prompt || "").trim();
   if (!prompt || prompt.length > 5000) return res.status(400).json({ error: "Prompt gambar harus 1–5000 karakter." });
   const size = ["HD", "2K", "4K", "2048x2048"].includes(String(body.resolution || "").toUpperCase()) ? "2048x2048" : "1024x1024";
-  const runModel = selected.startsWith("runcomputer:") ? selected.slice("runcomputer:".length) : selected && !selected.includes(":") ? selected : "";
-  const bangunModel = selected.startsWith("bangunweb:") ? selected.slice("bangunweb:".length) : "bwr-image";
-  let primaryError = null;
-  if (process.env.RUNCOMPUTER_API_KEY) {
-    try {
-      const generated = await runcomputerGenerate(runModel || "image", prompt, size);
-      return res.status(200).json({ success: true, provider: "Runcomputer", fallback: false, model: runModel || "image", data: [generated.item], usage: generated.usage });
-    } catch (error) {
-      primaryError = error?.message || "Runcomputer gagal.";
-      console.error("Runcomputer image generation:", primaryError);
-    }
-  } else primaryError = "RUNCOMPUTER_API_KEY belum dikonfigurasi.";
+  if (!selected.startsWith("bangunweb:")) return res.status(400).json({error:"Pilih model gambar BangunWeb yang valid."});
   try {
-    const generated = await bangunwebGenerate(bangunModel, prompt, size);
-    return res.status(200).json({ success: true, provider: "BangunWeb", fallback: true, fallbackReason: primaryError, model: bangunModel, data: [generated.item], usage: generated.usage });
-  } catch (error) {
-    console.error("BangunWeb image fallback:", error?.message || error);
-    return res.status(502).json({ error: "Pembuatan gambar gagal di kedua provider. Runcomputer: " + primaryError + " BangunWeb: " + (error?.message || "tidak tersedia"), provider: "none" });
+    const model=selected.slice("bangunweb:".length);
+    const generated=await bangunwebGenerate(model,prompt,size);
+    return res.status(200).json({success:true,provider:"BangunWeb",model,data:[generated.item],usage:generated.usage});
+  } catch(error) {
+    console.error("BangunWeb image generation:",error?.message||error);
+    return res.status(502).json({error:error?.message||"BangunWeb gagal membuat gambar.",tokenCharged:false});
   }
 };
