@@ -610,7 +610,10 @@ export default function HomePage() {
       if (sessionError || !sessionData.session?.access_token) {
         throw new Error("Sesi login tidak ditemukan. Silakan login kembali.");
       }
-      const wantsImage = /(?:buatkan|buat|bikin|hasilkan|generate|create|draw|gambar(?:kan)?).{0,50}(?:gambar|image|ilustrasi|ilustration|foto|poster|wallpaper)|(?:gambar|image|ilustrasi|foto|poster|wallpaper).{0,50}(?:tentang|dari|berupa|pemandangan|gunung|laut|rumah|produk|karakter|logo)/i.test(prompt);
+      const normalizedPrompt = prompt.toLocaleLowerCase("id-ID").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "");
+      const asksToCreateImage = /\\b(buat|buatkan|bikin|bikinkan|hasilkan|ciptakan|generate|create|draw|lukiskan|gambarkan)\\b/i.test(normalizedPrompt);
+      const mentionsImage = /\\b(gamb(?:ar|af|er)?|image|ilustrasi|ilustration|foto|phot[o]?|poster|wallpaper|lukisan)\\b/i.test(normalizedPrompt);
+      const wantsImage = asksToCreateImage && mentionsImage;
       if (wantsImage) {
         const imageMessage = await executeAssistantImageAction(JSON.stringify({ action: "dalle.text2im", action_input: { prompt } }), sessionData.session.access_token);
         if (!imageMessage) throw new Error("Permintaan gambar tidak dapat diproses.");
