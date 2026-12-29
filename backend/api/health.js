@@ -26,7 +26,8 @@ module.exports=async function handler(req,res){
   let supabaseReachable=false;
   if(env.supabaseUrl&&env.supabaseAnonKey){
     try{
-      const base=process.env.SUPABASE_URL.replace(/\\/$/,"");
+      const rawBase=process.env.SUPABASE_URL;
+      const base=rawBase.endsWith("/")?rawBase.slice(0,-1):rawBase;
       const response=await fetch(base+"/auth/v1/health",{headers:{apikey:process.env.SUPABASE_ANON_KEY},signal:AbortSignal.timeout(8000)});
       supabaseReachable=response.ok;
     }catch(error){console.error("Health Supabase check:",error?.message||error);}
