@@ -78,7 +78,7 @@ module.exports=async function handler(req,res) {
       const access=await premiumAndBalance(user.id);
       if(!access.premium)return res.status(403).json({error:"Fitur BangunWeb Suite hanya tersedia untuk Premium.",code:"PREMIUM_REQUIRED"});
       const paths={models:"/v1/models", "embedding-models":"/v1/embeddings/models","video-models":"/v1/videos/models","tool-models":"/v1/tools/models","audio-voices":"/v1/audio/voices"};
-      const r=await fetch(BASE+paths[action],{headers:{...(action==="audio-voices"?{Authorization:"Bearer "+process.env.BANGUNWEB_API_KEY}:{})},signal:AbortSignal.timeout(25000)});
+      const r=await fetch(BASE+paths[action],{headers:{Authorization:"Bearer "+process.env.BANGUNWEB_API_KEY},signal:AbortSignal.timeout(25000)});
       const data=await r.json().catch(()=>({}));
       if(!r.ok)return res.status(r.status).json({error:data?.error?.message||data?.message||"Katalog BangunWeb gagal dimuat."});
       return res.status(200).json(data);
