@@ -40,13 +40,13 @@ module.exports = async function handler(req, res) {
       const query = String(req.query.q || "").trim();
       if (query.length < 2) return json(res, 200, { skills: [] });
       if (query.length > 100) return json(res, 400, { error: "Kata pencarian terlalu panjang." });
-      const upstream = await fetch("https://skills.sh/api/search?q=" + encodeURIComponent(query) + "&limit=20", {
+      const upstream = await fetch("https://skills.sh/api/v1/skills/search?q=" + encodeURIComponent(query) + "&limit=20", {
         headers: { Accept: "application/json", "User-Agent": "NEXORA-AI-Skills/1.0" },
         signal: AbortSignal.timeout(18000)
       });
       if (!upstream.ok) return json(res, 502, { error: "Katalog Skills.sh tidak dapat dijangkau." });
       const payload = await upstream.json();
-      const items = Array.isArray(payload.skills) ? payload.skills : Array.isArray(payload.data) ? payload.data : [];
+      const items = Array.isArray(payload.data) ? payload.data : [];
       return json(res, 200, { skills: items.slice(0, 20).map(item => ({
         id: String(item.id || item.skillId || ""),
         name: String(item.name || item.skillId || "Skill"),
@@ -62,30 +62,17 @@ module.exports = async function handler(req, res) {
       const match = id.match(/^([a-z0-9_.-]+)\/([a-z0-9_.-]+)\/([a-z0-9_.-]+)$/i);
       if (!match) return json(res, 400, { error: "ID skill tidak valid." });
       const [, owner, repo, slug] = match;
-      const repoResponse = await fetch("https://api.github.com/repos/" + owner + "/" + repo, {
-        headers: { Accept: "application/vnd.github+json", "User-Agent": "NEXORA-AI-Skills/1.0" },
-        signal: AbortSignal.timeout(15000)
-      });
-      if (!repoResponse.ok) return json(res, 404, { error: "Repository skill tidak ditemukan atau tidak publik." });
-      const repoData = await repoResponse.json();
-      const branch = String(repoData.default_branch || "main");
-      const treeResponse = await fetch("https://api.github.com/repos/" + owner + "/" + repo + "/git/trees/" + encodeURIComponent(branch) + "?recursive=1", {
-        headers: { Accept: "application/vnd.github+json", "User-Agent": "NEXORA-AI-Skills/1.0" },
+      const detailUrl = "https://skills.sh/api/v1/skills/" + [owner, repo, slug].map(encodeURIComponent).join("/");
+      const detailResponse = await fetch(detailUrl, {
+        headers: { Accept: "application/json", "User-Agent": "NEXORA-AI-Skills/1.0" },
         signal: AbortSignal.timeout(20000)
       });
-      if (!treeResponse.ok) return json(res, 502, { error: "Daftar file skill tidak dapat dimuat." });
-      const tree = await treeResponse.json();
-      const files = Array.isArray(tree.tree) ? tree.tree : [];
-      const candidates = files.filter(file => file.type === "blob" && /(^|\/)SKILL\.md$/i.test(file.path || ""));
-      const chosen = candidates.find(file => {
-        const parts = String(file.path).split("/");
-        return parts.length >= 2 && parts[parts.length - 2].toLowerCase() === slug.toLowerCase();
-      }) || (candidates.length === 1 ? candidates[0] : null);
-      if (!chosen) return json(res, 404, { error: "SKILL.md untuk skill ini tidak ditemukan. Coba unggah file SKILL.md secara manual." });
-      const rawUrl = "https://raw.githubusercontent.com/" + owner + "/" + repo + "/" + encodeURIComponent(branch) + "/" + chosen.path.split("/").map(encodeURIComponent).join("/");
-      const fileResponse = await fetch(rawUrl, { signal: AbortSignal.timeout(15000) });
-      if (!fileResponse.ok) return json(res, 502, { error: "Konten SKILL.md gagal diunduh." });
-      const content = await fileResponse.text();
+      if (!detailResponse.ok) return json(res, 404, { error: "Detail skill tidak ditemukan di Skills.sh." });
+      const detail = await detailResponse.json();
+      const skillFiles = Array.isArray(detail.files) ? detail.files : [];
+      const skillFile = skillFiles.find(file => String(file.path || "").toLowerCase() === "skill.md" || String(file.path || "").toLowerCase().endsWith("/skill.md"));
+      if (!skillFile || typeof skillFile.contents !== "string") return json(res, 404, { error: "SKILL.md untuk skill ini belum tersedia di katalog." });
+      const content = skillFile.contents;
       if (!content.trim() || content.length > 60000) return json(res, 400, { error: "Konten skill kosong atau melebihi 60.000 karakter." });
       return json(res, 200, { skill: { id, name: slug, source: owner + "/" + repo, content, sourceUrl: "https://github.com/" + owner + "/" + repo + "/blob/" + branch + "/" + chosen.path } });
     }
