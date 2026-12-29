@@ -3068,3 +3068,7 @@ input:focus-visible {
  .assistant-code-block>code{font-size:11px;padding:11px}
  .assistant-code-preview>iframe{height:300px}
 }
+
+
+/* NEXORA PREMIUM ACCESS */
+.premium-feature-panel{margin:18px 0;padding:24px;border:1px solid #d6deeb;border-radius:17px;background:linear-gradient(135deg,#f8faff 0%,#eaf0fa 100%);box-shadow:0 12px 28px #263b5b12}.premium-feature-panel .eyebrow{color:#5675a0}.premium-feature-panel h3{margin:10px 0 7px;color:#263c5b;font-size:18px;letter-spacing:-.3px}.premium-feature-panel p{max-width:520px;margin:0;color:#71809a;font-size:12px;line-height:1.75}.premium-feature-panel button{margin-top:18px;padding:11px 17px;border:0;border-radius:10px;background:linear-gradient(110deg,#294b78,#5278a8);color:#fff;font-size:12px;font-weight:700;box-shadow:0 7px 18px #345b8b2b;transition:transform .2s,box-shadow .2s}.premium-feature-panel button:hover{transform:translateY(-2px);box-shadow:0 10px 22px #345b8b3b}.premium-feature-panel button:focus-visible{outline:3px solid #8ba9d4;outline-offset:3px}@media(max-width:600px){.premium-feature-panel{padding:19px;border-radius:14px}.premium-feature-panel h3{font-size:16px}}
