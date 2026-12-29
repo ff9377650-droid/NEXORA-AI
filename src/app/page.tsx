@@ -621,29 +621,35 @@ export default function HomePage() {
         const apiBase = (process.env.NEXT_PUBLIC_NEXORA_API_URL || "https://nexora-backend-mocha.vercel.app").replace(/\/$/, "");
         const started = await fetch(apiBase + "/api/generate-video", {
           method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + sessionData.session.access_token },
-          body: JSON.stringify({ prompt, type: "video_ai", duration: 10, aspect_ratio: "9:16", language: "id" })
+          body: JSON.stringify({ prompt, duration: 10, resolution: "720p", aspect_ratio: "9:16" })
         });
         const startData = await started.json();
         if (!started.ok) throw new Error(startData.error || "Gagal memulai pembuatan video.");
         const initial = startData.video || startData;
         const videoId = initial.id;
+        const videoProvider = initial.provider || (startData.provider === "BangunWeb" ? "bangunweb" : "runcomputer");
         if (!videoId) throw new Error("Server video tidak mengembalikan ID proses.");
-        setNotice("Video sedang dibuat. Proses dapat memerlukan beberapa menit...");
+        setNotice("Video sedang dibuat melalui " + (startData.provider || "provider utama") + ". Proses dapat memerlukan beberapa menit...");
         let finalVideo: any = initial;
-        for (let attempt = 0; attempt < 80; attempt++) {
+        for (let attempt = 0; attempt < 90; attempt++) {
           const status = String(finalVideo.status || "").toLowerCase();
-          if (status === "completed") break;
-          if (["failed", "cancelled"].includes(status)) throw new Error(finalVideo.error?.message || finalVideo.error || "Pembuatan video gagal.");
-          await new Promise(resolve => setTimeout(resolve, 15000));
-          const poll = await fetch(apiBase + "/api/generate-video?id=" + encodeURIComponent(videoId), { headers: { Authorization: "Bearer " + sessionData.session.access_token } });
+          if (["completed", "done", "succeeded"].includes(status)) break;
+          if (["failed", "cancelled", "error"].includes(status)) throw new Error(finalVideo.error?.message || finalVideo.error || "Pembuatan video gagal.");
+          await new Promise(resolve => setTimeout(resolve, 10000));
+          const poll = await fetch(apiBase + "/api/generate-video?id=" + encodeURIComponent(videoId) + "&provider=" + encodeURIComponent(videoProvider), { headers: { Authorization: "Bearer " + sessionData.session.access_token } });
           const pollData = await poll.json();
           if (!poll.ok) throw new Error(pollData.error || "Gagal memeriksa proses video.");
           finalVideo = pollData.video || pollData;
           const progress = Number(finalVideo.progress);
-          setNotice("Video sedang dibuat" + (Number.isFinite(progress) ? " · " + progress + "%" : "") + "...");
+          setNotice("Video sedang dibuat melalui " + (startData.provider || "provider") + (Number.isFinite(progress) ? " · " + progress + "%" : "") + "...");
         }
-        if (String(finalVideo.status || "").toLowerCase() !== "completed") throw new Error("Proses video masih berjalan. Kirim ulang permintaan status nanti atau coba lagi.");
-        const videoUrl = finalVideo.video?.url || finalVideo.url;
+        if (!["completed", "done", "succeeded"].includes(String(finalVideo.status || "").toLowerCase())) throw new Error("Proses video masih berjalan. Silakan coba lagi beberapa saat.");
+        let videoUrl = finalVideo.video?.url || finalVideo.url || finalVideo.output?.url;
+        if (videoProvider === "runcomputer") {
+          const contentResponse = await fetch(apiBase + "/api/generate-video?id=" + encodeURIComponent(videoId) + "&provider=runcomputer&content=1", { headers: { Authorization: "Bearer " + sessionData.session.access_token } });
+          if (!contentResponse.ok) { const err = await contentResponse.json().catch(() => ({})); throw new Error(err.error || "Unduhan video MP4 gagal."); }
+          videoUrl = URL.createObjectURL(await contentResponse.blob());
+        }
         if (!videoUrl) throw new Error("Video selesai tetapi tautan MP4 tidak ditemukan.");
         const completed: ChatMessage[] = [...nextMessages, { role: "assistant", content: [{ type: "text", text: "Video berhasil dibuat." }, { type: "video_url", video_url: { url: videoUrl } }] }];
         setChatMessages(completed);
