@@ -30,36 +30,94 @@ const tokenPackages = [
 
 const formatRupiah = (value: number) => new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(value);
 const formatTokens = (value: number) => new Intl.NumberFormat("id-ID").format(value);
+function cleanAssistantText(value: string) {
+  return value.replace(/\p{Extended_Pictographic}(?:\uFE0F|\uFE0E|\u200D\p{Extended_Pictographic})*/gu, "").replace(/[ \t]{2,}/g, " ").trimEnd();
+}
+
+function renderInline(source: string, keyPrefix: string): React.ReactNode[] {
+  const pattern = /(\*\*[^*]+\*\*|__[^_]+__|~~[^~]+~~|(?<!\*)\*[^*\n]+\*(?!\*)|(?<!_)_[^_\n]+_(?!_)|\x60[^\x60]+\x60|\[[^\]]+\]\(https?:\/\/[^\s)]+\)|https?:\/\/[^\s]+)/g;
+  return cleanAssistantText(source).split(pattern).filter(Boolean).map((piece, index) => {
+    const key = keyPrefix + "-" + index;
+    if ((piece.startsWith("**") && piece.endsWith("**")) || (piece.startsWith("__") && piece.endsWith("__"))) return <strong key={key}>{piece.slice(2, -2)}</strong>;
+    if (piece.startsWith("~~") && piece.endsWith("~~")) return <del key={key}>{piece.slice(2, -2)}</del>;
+    if ((piece.startsWith("*") && piece.endsWith("*")) || (piece.startsWith("_") && piece.endsWith("_"))) return <em key={key}>{piece.slice(1, -1)}</em>;
+    if (piece.charAt(0) === "\x60" && piece.charAt(piece.length - 1) === "\x60") return <code className="assistant-inline-code" key={key}>{piece.slice(1, -1)}</code>;
+    const link = piece.match(/^\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)$/);
+    if (link) return <a key={key} href={link[2]} target="_blank" rel="noopener noreferrer">{link[1]}</a>;
+    if (/^https?:\/\//.test(piece)) return <a key={key} href={piece} target="_blank" rel="noopener noreferrer">{piece}</a>;
+    return piece;
+  });
+}
+
+function renderMarkdownBlocks(source: string, keyPrefix: string): React.ReactNode[] {
+  const lines = cleanAssistantText(source).split("\n");
+  const output: React.ReactNode[] = [];
+  let index = 0;
+  let key = 0;
+  while (index < lines.length) {
+    const trimmed = lines[index].trim();
+    if (!trimmed) { index++; continue; }
+    const k = keyPrefix + "-block-" + key++;
+    const heading = trimmed.match(/^(#{1,6})\s+(.+)$/);
+    if (heading) {
+      const depth = heading[1].length;
+      const content = renderInline(heading[2], k);
+      const style = { margin: depth <= 2 ? "8px 0 3px" : "6px 0 2px", fontSize: depth === 1 ? "1.35em" : depth === 2 ? "1.2em" : depth === 3 ? "1.08em" : "1em", lineHeight: 1.35, fontWeight: 700 as const, color: "#26364e" };
+      output.push(<div key={k} className={"assistant-md-heading assistant-md-h" + depth} style={style}>{content}</div>);
+      index++; continue;
+    }
+    if (/^(---+|___+|\*\*\*+)$/.test(trimmed)) { output.push(<hr className="assistant-md-divider" key={k}/>); index++; continue; }
+    if (/^>\s?/.test(trimmed)) {
+      const quote: string[] = [];
+      while (index < lines.length && /^>\s?/.test(lines[index].trim())) quote.push(lines[index++].trim().replace(/^>\s?/, ""));
+      output.push(<blockquote className="assistant-md-quote" key={k}>{renderMarkdownBlocks(quote.join("\n"), k)}</blockquote>); continue;
+    }
+    if (/^[-*+]\s+/.test(trimmed) || /^\d+[.)]\s+/.test(trimmed)) {
+      const ordered = /^\d+[.)]\s+/.test(trimmed);
+      const items: string[] = [];
+      while (index < lines.length) {
+        const current = lines[index].trim();
+        const match = current.match(ordered ? /^\d+[.)]\s+(.+)$/ : /^[-*+]\s+(.+)$/);
+        if (!match) break;
+        items.push(match[1]); index++;
+      }
+      const ListTag = ordered ? "ol" : "ul";
+      output.push(<ListTag className="assistant-md-list" key={k}>{items.map((item, itemIndex) => <li key={itemIndex}>{renderInline(item, k + "-li-" + itemIndex)}</li>)}</ListTag>);
+      continue;
+    }
+    if (trimmed.includes("|") && index + 1 < lines.length && /^\s*\|?\s*:?-{3,}/.test(lines[index + 1])) {
+      const cells = (value: string) => value.trim().replace(/^\||\|$/g, "").split("|").map(cell => cell.trim());
+      const headers = cells(trimmed);
+      index += 2;
+      const rows: string[][] = [];
+      while (index < lines.length && lines[index].includes("|") && lines[index].trim()) rows.push(cells(lines[index++]));
+      output.push(<div className="assistant-md-table-wrap" key={k}><table className="assistant-md-table"><thead><tr>{headers.map((cell, i) => <th key={i}>{renderInline(cell, k + "-th-" + i)}</th>)}</tr></thead><tbody>{rows.map((row, ri) => <tr key={ri}>{headers.map((_, ci) => <td key={ci}>{renderInline(row[ci] || "", k + "-td-" + ri + "-" + ci)}</td>)}</tr>)}</tbody></table></div>);
+      continue;
+    }
+    const paragraph: string[] = [trimmed];
+    index++;
+    while (index < lines.length && lines[index].trim() && !/^(#{1,6}\s|[-*+]\s+|\d+[.)]\s+|>\s?|---+$|___+$|\*\*\*+$)/.test(lines[index].trim())) paragraph.push(lines[index++].trim());
+    output.push(<p className="assistant-md-paragraph" key={k}>{renderInline(paragraph.join(" "), k)}</p>);
+  }
+  return output;
+}
+
 function renderRichText(source: string) {
-  const blocks = source.split(/```/);
+  const blocks = source.split(/\x60\x60\x60/);
   return blocks.map((block, blockIndex) => {
     if (blockIndex % 2 === 1) {
       const firstLine = block.indexOf("\n");
       const language = firstLine >= 0 ? block.slice(0, firstLine).trim().toLowerCase() : "";
       const code = firstLine >= 0 ? block.slice(firstLine + 1) : block;
-      const isSvg = language === "svg" || /^\\s*<svg[\\s>]/i.test(code);
+      const isSvg = language === "svg" || /^\s*<svg[\s>]/i.test(code);
       const isHtml = language === "html" || language === "htm" || /<(!doctype html|html|body|div|main|section|style)/i.test(code);
       const canPreview = isSvg || isHtml;
       const previewDocument = isSvg
         ? "<!doctype html><html><head><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><style>html,body{margin:0;min-height:100%;display:grid;place-items:center;background:#f3f5f8}svg{width:100%;height:auto;max-height:100vh}</style></head><body>" + code + "</body></html>"
-        : isHtml ? (/<html[\\s>]/i.test(code) ? code : "<!doctype html><html><head><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><style>body{font-family:Arial,sans-serif;padding:16px;color:#172033}*{box-sizing:border-box}</style></head><body>" + code + "</body></html>") : "";
+        : isHtml ? (/<html[\s>]/i.test(code) ? code : "<!doctype html><html><head><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><style>body{font-family:Arial,sans-serif;padding:16px;color:#172033}*{box-sizing:border-box}</style></head><body>" + code + "</body></html>") : "";
       return <div className="assistant-code-wrap" key={blockIndex}><pre className="assistant-code-block"><div className="assistant-code-head"><span>{language || "CODE"}</span><button type="button" onClick={() => navigator.clipboard?.writeText(code)}>Salin kode</button></div><code>{code}</code></pre>{canPreview && <details className="assistant-code-preview"><summary>Lihat preview</summary><iframe title="Preview kode" sandbox="allow-scripts" srcDoc={previewDocument} loading="lazy" /> </details>}</div>;
     }
-    return block.split("\n").map((line, lineIndex) => {
-      const key = blockIndex + "-" + lineIndex;
-      if (!line.trim()) return <div className="assistant-rich-spacer" key={key} />;
-      const imageMatch = line.match(/^!\[([^\]]*)\]\((https?:\/\/[^\s)]+)\)$/);
-      if (imageMatch) return <img className="assistant-output-image" key={key} src={imageMatch[2]} alt={imageMatch[1] || "Gambar dari AI"} loading="lazy" />;
-      const linkMatch = line.match(/^\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)$/);
-      if (linkMatch) return <p key={key}><a href={linkMatch[2]} target="_blank" rel="noopener noreferrer">{linkMatch[1]}</a></p>;
-      const pieces = line.split(/(\*\*.*?\*\*|`[^`]+`|https?:\/\/[^\s]+)/g);
-      return <p key={key}>{pieces.map((piece, pieceIndex) => {
-        if (piece.startsWith("**") && piece.endsWith("**")) return <strong key={pieceIndex}>{piece.slice(2, -2)}</strong>;
-        if (piece.startsWith("`") && piece.endsWith("`")) return <code className="assistant-inline-code" key={pieceIndex}>{piece.slice(1, -1)}</code>;
-        if (/^https?:\/\//.test(piece)) return <a key={pieceIndex} href={piece} target="_blank" rel="noopener noreferrer">{piece}</a>;
-        return piece;
-      })}</p>;
-    });
+    return <div className="assistant-markdown" key={blockIndex}>{renderMarkdownBlocks(block, "md-" + blockIndex)}</div>;
   });
 }
 type UsageLedgerRow = { entry_type: string; amount: number; description: string | null; created_at: string };
