@@ -1,6 +1,6 @@
 const cors=(req,res)=>{const allowed=["https://nexora-ai-nu-three.vercel.app","https://localhost","capacitor://localhost","http://localhost:3000",...(process.env.NEXORA_ALLOWED_ORIGINS||"").split(",").map(v=>v.trim()).filter(Boolean)];const origin=req.headers.origin;if(origin&&!allowed.includes(origin))return false;if(origin){res.setHeader("Access-Control-Allow-Origin",origin);res.setHeader("Vary","Origin");}res.setHeader("Access-Control-Allow-Methods","GET, POST, OPTIONS");res.setHeader("Access-Control-Allow-Headers","Content-Type, Authorization");return true;};
 async function requirePremium(req){
-  const base=process.env.SUPABASE_URL?.replace(/\\/$/,""),anon=process.env.SUPABASE_ANON_KEY,service=process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const base=process.env.SUPABASE_URL?.replace(/\/$/,""),anon=process.env.SUPABASE_ANON_KEY,service=process.env.SUPABASE_SERVICE_ROLE_KEY;
   if(!base||!anon||!service)throw new Error("Konfigurasi Supabase belum lengkap.");
   const auth=req.headers.authorization||"";if(!auth.startsWith("Bearer "))return {error:"Sesi login tidak valid.",status:401};
   const userResponse=await fetch(base+"/auth/v1/user",{headers:{apikey:anon,Authorization:auth},signal:AbortSignal.timeout(12000)});
