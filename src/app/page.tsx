@@ -117,6 +117,7 @@ export default function HomePage() {
   const [profileImage, setProfileImage] = useState("");
   const [preferredLanguage, setPreferredLanguage] = useState("id");
   const [tokenBalance, setTokenBalance] = useState(0);
+  const [premiumAccess, setPremiumAccess] = useState(false);
   const [accountRole, setAccountRole] = useState("user");
   const [walletOrders, setWalletOrders] = useState<any[]>([]);
   const [activeOrder, setActiveOrder] = useState<any>(null);
@@ -152,6 +153,7 @@ export default function HomePage() {
     try {
       const result = await walletRequest("wallet");
       setTokenBalance(Number(result.tokenBalance || 0));
+      setPremiumAccess(Boolean(result.premiumAccess));
       setWalletOrders(result.orders || []);
       setActiveOrder((result.orders || []).find((order: any) => order.status === "pending" || order.status === "under_review") || null);
     } catch (error) { setNotice(error instanceof Error ? error.message : "Saldo gagal dimuat."); }
@@ -481,12 +483,17 @@ export default function HomePage() {
     setShowComposerMenu(false);
     if (tool === "upload") { fileInputRef.current?.click(); return; }
     if (tool === "image" || tool === "hd") {
+      if (!premiumAccess) { setNotice("Generate Image dan HD Image tersedia untuk Premium. Top up minimal Rp25.000 untuk membuka akses permanen."); return; }
       setImageDialog(tool === "image" ? "generate" : "hd");
       setImagePrompt("");
       if (imageModels.length === 0) {
         setImageModelsLoading(true);
         const apiBase = (process.env.NEXT_PUBLIC_NEXORA_API_URL || "https://nexora-backend-mocha.vercel.app").replace(/\/$/, "");
-        fetch(apiBase + "/api/image-models")
+        supabase.auth.getSession().then(({ data: sessionData }) => {
+          const token = sessionData.session?.access_token;
+          if (!token) throw new Error("Sesi login tidak ditemukan.");
+          return fetch(apiBase + "/api/image-models", { headers: { Authorization: "Bearer " + token } });
+        })
           .then(async response => { const data = await response.json(); if (!response.ok) throw new Error(data.error || "Katalog model gambar gagal dimuat."); return data; })
           .then(data => { const available = Array.isArray(data.models) ? data.models : []; setImageModels(available); if (available[0]) setImageModel(available[0].id); })
           .catch(error => setNotice(error instanceof Error ? error.message : "Model gambar tidak tersedia."))
@@ -618,6 +625,7 @@ export default function HomePage() {
       const wantsVideo = asksToCreate && mentionsVideo;
       const wantsImage = asksToCreate && mentionsImage && !wantsVideo;
       if (wantsVideo) {
+        if (!premiumAccess) throw new Error("Generate Video melalui BangunWeb Studio hanya tersedia untuk Premium. Top up minimal Rp25.000 untuk membuka akses permanen.");
         const apiBase = (process.env.NEXT_PUBLIC_NEXORA_API_URL || "https://nexora-backend-mocha.vercel.app").replace(/\/$/, "");
         const started = await fetch(apiBase + "/api/generate-video", {
           method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + sessionData.session.access_token },
@@ -627,7 +635,7 @@ export default function HomePage() {
         if (!started.ok) throw new Error(startData.error || "Gagal memulai pembuatan video.");
         const initial = startData.video || startData;
         const videoId = initial.id;
-        const videoProvider = initial.provider || (startData.provider === "BangunWeb" ? "bangunweb" : "runcomputer");
+        const videoProvider = "bangunweb";
         if (!videoId) throw new Error("Server video tidak mengembalikan ID proses.");
         setNotice("Video sedang dibuat melalui " + (startData.provider || "provider utama") + ". Proses dapat memerlukan beberapa menit...");
         let finalVideo: any = initial;
@@ -645,11 +653,6 @@ export default function HomePage() {
         }
         if (!["completed", "done", "succeeded"].includes(String(finalVideo.status || "").toLowerCase())) throw new Error("Proses video masih berjalan. Silakan coba lagi beberapa saat.");
         let videoUrl = finalVideo.video?.url || finalVideo.url || finalVideo.output?.url;
-        if (videoProvider === "runcomputer") {
-          const contentResponse = await fetch(apiBase + "/api/generate-video?id=" + encodeURIComponent(videoId) + "&provider=runcomputer&content=1", { headers: { Authorization: "Bearer " + sessionData.session.access_token } });
-          if (!contentResponse.ok) { const err = await contentResponse.json().catch(() => ({})); throw new Error(err.error || "Unduhan video MP4 gagal."); }
-          videoUrl = URL.createObjectURL(await contentResponse.blob());
-        }
         if (!videoUrl) throw new Error("Video selesai tetapi tautan MP4 tidak ditemukan.");
         const completed: ChatMessage[] = [...nextMessages, { role: "assistant", content: [{ type: "text", text: "Video berhasil dibuat." }, { type: "video_url", video_url: { url: videoUrl } }] }];
         setChatMessages(completed);
@@ -665,6 +668,7 @@ export default function HomePage() {
         return;
       }
       if (wantsImage) {
+        if (!premiumAccess) throw new Error("Generate Image hanya tersedia untuk Premium. Top up minimal Rp25.000 untuk membuka akses permanen.");
         const imageMessage = await executeAssistantImageAction(JSON.stringify({ action: "dalle.text2im", action_input: { prompt } }), sessionData.session.access_token);
         if (!imageMessage) throw new Error("Permintaan gambar tidak dapat diproses.");
         const completed: ChatMessage[] = [...nextMessages, imageMessage];
@@ -931,7 +935,7 @@ export default function HomePage() {
               <div className="page-heading"><div><span className="eyebrow">{tr("RUANG KERJA", "WORKSPACE")}</span><h1>AI Workspace</h1><p>{tr("Pratinjau antarmuka percakapan.", "Chat interface preview.")}</p></div></div>
               <div className="chat-preview">
                 <ModelPanel
-                               models={models as NexoraModel[]}
+                               models={models.filter(model => premiumAccess || model.provider !== "bangunweb") as NexoraModel[]}
                                loading={modelsLoading}
                                selectedModel={selectedModel}
                                onSelect={(modelId: string) => {
@@ -957,7 +961,7 @@ export default function HomePage() {
                 {imageDialog && <div className="image-tool-backdrop" role="presentation" onClick={() => !imageBusy && setImageDialog(null)}>
                   <form className="image-tool-dialog" onSubmit={generateChatImage} onClick={event => event.stopPropagation()}>
                     <div className="image-tool-heading"><div><span className="eyebrow">NEXORA IMAGE STUDIO</span><h2>{imageDialog === "hd" ? "HD Image" : "Generate Image"}</h2><p>Pilih model yang mendukung pembuatan gambar.</p></div><button type="button" onClick={() => setImageDialog(null)} disabled={imageBusy} aria-label="Tutup"><X size={18} /></button></div>
-                    {imageModelsLoading ? <p className="notice">Memuat katalog model gambar...</p> : imageModels.length === 0 ? <p className="notice">Model gambar BangunWeb belum tersedia. Periksa BANGUNWEB_API_KEY pada backend Vercel.</p> : <>
+                    {!premiumAccess ? <div className="premium-feature-panel"><span className="eyebrow">NEXORA PREMIUM</span><h3>Image Studio terkunci</h3><p>Buka Generate Image, HD Image, dan Video Studio dengan satu kali top up minimal Rp25.000. Status Premium tetap aktif setelah saldo habis.</p><button type="button" onClick={() => { setImageDialog(null); setSection("Top Up"); }}>Buka Premium</button></div> : imageModelsLoading ? <p className="notice">Memuat katalog model gambar...</p> : imageModels.length === 0 ? <p className="notice">Model gambar BangunWeb belum tersedia. Periksa BANGUNWEB_API_KEY pada backend Vercel.</p> : <>
                       <label className="image-tool-label">Model gambar</label>
                       <select value={imageModel} onChange={event => setImageModel(event.target.value)} required>{imageModels.map(model => <option key={model.id} value={model.id}>{model.name} ({model.id})</option>)}</select>
                       <label className="image-tool-label">Deskripsi gambar</label>
