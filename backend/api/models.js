@@ -40,6 +40,18 @@ function cors(req, res) {
   return true;
 }
 
+async function hasPremiumAccess(req) {
+  const base=process.env.SUPABASE_URL?.replace(/\\/$/,"");
+  const anon=process.env.SUPABASE_ANON_KEY,service=process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const authorization=req.headers.authorization||"";
+  if(!base||!anon||!service||!authorization.startsWith("Bearer "))return {valid:false,premium:false};
+  const userResponse=await fetch(base+"/auth/v1/user",{headers:{apikey:anon,Authorization:authorization},signal:AbortSignal.timeout(12000)});
+  if(!userResponse.ok)return {valid:false,premium:false};
+  const user=await userResponse.json();
+  const response=await fetch(base+"/rest/v1/nexora_topup_orders?user_id=eq."+encodeURIComponent(user.id)+"&status=eq.approved&amount_idr=gte.25000&select=id&limit=1",{headers:{apikey:service,Authorization:"Bearer "+service},signal:AbortSignal.timeout(12000)});
+  if(!response.ok)throw new Error("Status akses premium gagal diperiksa.");
+  return {valid:true,premium:(await response.json()).length>0};
+}
 async function loadProviderModels(provider, config) {
   // BangunWeb publishes its model catalog publicly; do not hide it when the
   // server key is absent. Chat requests still require the key in chat.js.
@@ -117,6 +129,8 @@ module.exports = async function handler(req, res) {
   }
 
   try {
+    const access=await hasPremiumAccess(req);
+    if(!access.valid)return res.status(401).json({error:"Silakan login untuk memuat model AI."});
     const entries = await Promise.all(Object.entries(PROVIDERS).map(async ([provider, config]) => {
       try {
         return await loadProviderModels(provider, config);
@@ -132,10 +146,11 @@ module.exports = async function handler(req, res) {
       }
     }));
 
-    const models = entries.flatMap(entry => entry.models || []);
+    const models = entries.flatMap(entry => entry.models || []).filter(model => access.premium || model.provider !== "bangunweb");
     res.setHeader("Cache-Control", "no-store, max-age=0");
     return res.status(200).json({
       success: true,
+      accessTier: access.premium ? "premium" : "free",
       count: models.length,
       providers: entries.map(({ provider, label, configured, count, error }) => ({
         provider, label, configured, count: count || 0, ...(error ? { error } : {})
