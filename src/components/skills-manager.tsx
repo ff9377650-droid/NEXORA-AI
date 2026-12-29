@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
-import { Search, Upload, Download, Trash2, X, LoaderCircle, PackageCheck, ShieldAlert, ExternalLink } from "lucide-react";
+import { Search, Upload, Download, Trash2, X, LoaderCircle, PackageCheck, ShieldAlert, ExternalLink, Sparkles, Layers3 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 
 const API = (process.env.NEXT_PUBLIC_NEXORA_API_URL || "https://nexora-backend-mocha.vercel.app").replace(/\/$/, "");
@@ -108,17 +108,17 @@ export function SkillsManager({ open, installed, onInstall, onRemove, onClose }:
 
   return <div className="nx-skill-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
     <section className="nx-skill-manager" role="dialog" aria-modal="true" aria-labelledby="nx-skill-title">
-      <header className="nx-skill-head"><div><span className="nx-eyebrow">NEXORA EXTENSIONS</span><h2 id="nx-skill-title">Plugin &amp; Skills</h2><p>Pasang instruksi tambahan sebelum memanggilnya dari chat.</p></div><button type="button" onClick={onClose} aria-label="Tutup"><X size={19}/></button></header>
-      <div className="nx-skill-tabs"><button className={tab === "discover" ? "active" : ""} onClick={() => setTab("discover")}>Cari Skills</button><button className={tab === "installed" ? "active" : ""} onClick={() => setTab("installed")}>Terpasang ({installed.length})</button></div>
+      <header className="nx-skill-head"><div className="nx-skill-brand"><span className="nx-skill-brand-icon"><Layers3 size={21}/></span><div><span className="nx-eyebrow">NEXORA WORKSPACE</span><h2 id="nx-skill-title">Plugin &amp; Skills</h2><p>Perluas kemampuan AI dengan skill yang kamu pasang.</p></div></div><button type="button" onClick={onClose} aria-label="Tutup"><X size={19}/></button></header>
+      <div className="nx-skill-tabs"><button className={tab === "discover" ? "active" : ""} onClick={() => setTab("discover")}><Search size={14}/> Jelajahi</button><button className={tab === "installed" ? "active" : ""} onClick={() => setTab("installed")}><PackageCheck size={14}/> Terpasang <span>{installed.length}</span></button></div>
       {tab === "discover" ? <>
         <form className="nx-skill-search" onSubmit={searchSkills}><Search size={17}/><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Cari skill, misalnya frontend design..." /><button type="submit" disabled={busy}>{busy ? <LoaderCircle className="nx-spin"/> : "Cari"}</button></form>
-        <div className="nx-skill-upload"><span>Atau pasang skill milik sendiri (.md / .txt)</span><button type="button" onClick={() => uploadRef.current?.click()}><Upload size={16}/> Upload Skill</button><input ref={uploadRef} hidden type="file" accept=".md,.txt,text/markdown,text/plain" onChange={uploadSkill}/></div>
+        <div className="nx-skill-upload"><span><Sparkles size={15}/> Pasang skill dari file milikmu (.md / .txt)</span><button type="button" onClick={() => uploadRef.current?.click()}><Upload size={16}/> Upload Skill</button><input ref={uploadRef} hidden type="file" accept=".md,.txt,text/markdown,text/plain" onChange={uploadSkill}/></div>
         <div className="nx-skill-results">{busy ? <p className="nx-skill-empty">Mencari katalog Skills.sh...</p> : results.length ? results.map(item => {
           const isInstalled = installed.some(skill => skill.id === item.id);
           return <article className="nx-skill-card" key={item.id}><div className="nx-skill-card-main"><strong>{item.name}</strong><small>{item.source} · {item.installs.toLocaleString("id-ID")} installs</small><a href={item.url || "https://skills.sh"} target="_blank" rel="noopener noreferrer">Lihat sumber <ExternalLink size={12}/></a></div><button type="button" disabled={isInstalled || !!installing} onClick={() => installRemote(item)}>{isInstalled ? <><PackageCheck size={15}/> Terpasang</> : installing === item.id ? <LoaderCircle className="nx-spin"/> : <><Download size={15}/> Pasang</>}</button></article>;
         }) : <p className="nx-skill-empty">Cari skill dari katalog komunitas. Hasil pencarian akan menampilkan skill yang tersedia.</p>}</div>
       </> : <>
-        <div className="nx-skill-upload"><span>Skill terpasang hanya tersimpan di akun/peramban ini.</span><button type="button" onClick={() => uploadRef.current?.click()}><Upload size={16}/> Upload Skill</button><input ref={uploadRef} hidden type="file" accept=".md,.txt,text/markdown,text/plain" onChange={uploadSkill}/></div>
+        <div className="nx-skill-upload"><span><Sparkles size={15}/> Skill tersimpan di perangkat dan browser ini.</span><button type="button" onClick={() => uploadRef.current?.click()}><Upload size={16}/> Upload Skill</button><input ref={uploadRef} hidden type="file" accept=".md,.txt,text/markdown,text/plain" onChange={uploadSkill}/></div>
         <div className="nx-skill-results">{installed.length ? installed.map(skill => <article className="nx-skill-card" key={skill.id}><div className="nx-skill-card-main"><strong>{skill.name}</strong><small>/{skill.id.split("/").pop()} · {skill.source}</small><small>{skill.description}</small></div><button className="remove" type="button" onClick={() => onRemove(skill.id)}><Trash2 size={15}/> Hapus</button></article>) : <p className="nx-skill-empty">Belum ada skill terpasang. Cari atau upload skill untuk memulai.</p>}</div>
       </>}
       {error && <div className="nx-skill-error"><ShieldAlert size={15}/>{error}</div>}
