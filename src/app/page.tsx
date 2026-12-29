@@ -12,7 +12,7 @@ import { ModelPanel, NewsPanel, WeatherPanel, type NexoraModel } from "@/compone
 
 type Section = "Noxa Music" | "Dashboard" | "AI Workspace" | "Riwayat Chat" | "Library" | "Profil" | "Pengaturan" | "Developer" | "Saldo Token" | "Top Up" | "Pembayaran" | "Admin";
 type AIModel = { id: string; model: string; provider: string; providerName: string; name: string; contextLength?: number | null; pricing?: unknown };
-type ChatContentPart = { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } } | { type: "file"; file: { url: string; name?: string; mime_type?: string } };
+type ChatContentPart = { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } } | { type: "video_url"; video_url: { url: string } } | { type: "file"; file: { url: string; name?: string; mime_type?: string } };
 type ChatMessage = { role: "user" | "assistant"; content: string | ChatContentPart[] };
 type ChatAttachment = { id: string; name: string; type: string; dataUrl?: string; text?: string; size: number };
 type ImageModel = { id: string; name: string; supportedParameters?: Record<string, { type?: string; values?: string[]; min?: number; max?: number }>; outputModalities?: string[] };
@@ -66,6 +66,7 @@ function AssistantContent({ content }: { content: string | ChatContentPart[] }) 
   return <div className="assistant-rich-content">{content.map((part, index) => {
     if (part.type === "text") return <div key={index}>{renderRichText(part.text)}</div>;
     if (part.type === "image_url") return <img className="assistant-output-image" key={index} src={part.image_url.url} alt="Gambar dari AI" loading="lazy" />;
+    if (part.type === "video_url") return <video className="assistant-output-video" key={index} src={part.video_url.url} controls playsInline preload="metadata" />;
     if (part.type === "file") return <a className="assistant-file-download" key={index} href={part.file.url} target="_blank" rel="noopener noreferrer" download>{part.file.name || "Unduh file"}</a>;
     return null;
   })}</div>;
@@ -610,10 +611,53 @@ export default function HomePage() {
       if (sessionError || !sessionData.session?.access_token) {
         throw new Error("Sesi login tidak ditemukan. Silakan login kembali.");
       }
-      const normalizedPrompt = prompt.toLocaleLowerCase("id-ID").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "");
-      const asksToCreateImage = /\\b(buat|buatkan|bikin|bikinkan|hasilkan|ciptakan|generate|create|draw|lukiskan|gambarkan)\\b/i.test(normalizedPrompt);
-      const mentionsImage = /\\b(gamb(?:ar|af|er)?|image|ilustrasi|ilustration|foto|phot[o]?|poster|wallpaper|lukisan)\\b/i.test(normalizedPrompt);
-      const wantsImage = asksToCreateImage && mentionsImage;
+      const normalizedPrompt = prompt.toLocaleLowerCase("id-ID").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+      const asksToCreate = /\b(buat|buatkan|bikin|bikinkan|hasilkan|ciptakan|generate|create|draw|lukiskan|gambarkan|render)\b/i.test(normalizedPrompt);
+      const mentionsVideo = /\b(video|vidio|film|animasi bergerak|clip|klip)\b/i.test(normalizedPrompt);
+      const mentionsImage = /\b(gambar|gambaf|image|ilustrasi|ilustration|foto|photo|poster|wallpaper|lukisan|pemandangan)\b/i.test(normalizedPrompt);
+      const wantsVideo = asksToCreate && mentionsVideo;
+      const wantsImage = asksToCreate && mentionsImage && !wantsVideo;
+      if (wantsVideo) {
+        const apiBase = (process.env.NEXT_PUBLIC_NEXORA_API_URL || "https://nexora-backend-mocha.vercel.app").replace(/\/$/, "");
+        const started = await fetch(apiBase + "/api/generate-video", {
+          method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + sessionData.session.access_token },
+          body: JSON.stringify({ prompt, type: "video_ai", duration: 10, aspect_ratio: "9:16", language: "id" })
+        });
+        const startData = await started.json();
+        if (!started.ok) throw new Error(startData.error || "Gagal memulai pembuatan video.");
+        const initial = startData.video || startData;
+        const videoId = initial.id;
+        if (!videoId) throw new Error("Server video tidak mengembalikan ID proses.");
+        setNotice("Video sedang dibuat. Proses dapat memerlukan beberapa menit...");
+        let finalVideo: any = initial;
+        for (let attempt = 0; attempt < 80; attempt++) {
+          const status = String(finalVideo.status || "").toLowerCase();
+          if (status === "completed") break;
+          if (["failed", "cancelled"].includes(status)) throw new Error(finalVideo.error?.message || finalVideo.error || "Pembuatan video gagal.");
+          await new Promise(resolve => setTimeout(resolve, 15000));
+          const poll = await fetch(apiBase + "/api/generate-video?id=" + encodeURIComponent(videoId), { headers: { Authorization: "Bearer " + sessionData.session.access_token } });
+          const pollData = await poll.json();
+          if (!poll.ok) throw new Error(pollData.error || "Gagal memeriksa proses video.");
+          finalVideo = pollData.video || pollData;
+          const progress = Number(finalVideo.progress);
+          setNotice("Video sedang dibuat" + (Number.isFinite(progress) ? " · " + progress + "%" : "") + "...");
+        }
+        if (String(finalVideo.status || "").toLowerCase() !== "completed") throw new Error("Proses video masih berjalan. Kirim ulang permintaan status nanti atau coba lagi.");
+        const videoUrl = finalVideo.video?.url || finalVideo.url;
+        if (!videoUrl) throw new Error("Video selesai tetapi tautan MP4 tidak ditemukan.");
+        const completed: ChatMessage[] = [...nextMessages, { role: "assistant", content: [{ type: "text", text: "Video berhasil dibuat." }, { type: "video_url", video_url: { url: videoUrl } }] }];
+        setChatMessages(completed);
+        const sessionId = activeChatId || `chat-${Date.now()}`;
+        const existing = chats.find(chat => chat.id === sessionId);
+        const updatedSession: ChatSession = { id: sessionId, title: existing?.title || prompt.slice(0, 72), messages: completed, modelId: selectedModel, updatedAt: Date.now() };
+        const updated = [updatedSession, ...chats.filter(chat => chat.id !== sessionId)].sort((x, y) => y.updatedAt - x.updatedAt);
+        setActiveChatId(sessionId); setChats(updated);
+        localStorage.setItem("nexora-chat-sessions", JSON.stringify(updated));
+        localStorage.setItem("nexora-chats", JSON.stringify(updated.map(chat => chat.title)));
+        localStorage.setItem("nexora-chat-messages", JSON.stringify(completed));
+        setNotice("");
+        return;
+      }
       if (wantsImage) {
         const imageMessage = await executeAssistantImageAction(JSON.stringify({ action: "dalle.text2im", action_input: { prompt } }), sessionData.session.access_token);
         if (!imageMessage) throw new Error("Permintaan gambar tidak dapat diproses.");
