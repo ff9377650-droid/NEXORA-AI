@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { Search, Upload, Download, Trash2, X, LoaderCircle, PackageCheck, ShieldAlert, ExternalLink } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 
@@ -36,7 +36,7 @@ function metadata(content: string, fallback: string) {
     name: field("name") || fallback,
     description: field("description") || "Skill instruksi khusus untuk AI.",
     allowedModels: list("models").concat(list("compatible-models")),
-    requiredTools: list("required-tools").concat(list("allowed-tools"))
+    requiredTools: list("required-tools")
   };
 }
 
@@ -63,7 +63,7 @@ export function SkillsManager({ open, installed, onInstall, onRemove, onClose }:
     if (!data.session?.access_token) throw new Error("Sesi login tidak ditemukan.");
     return { Authorization: "Bearer " + data.session.access_token };
   }
-  async function searchSkills(event?: React.FormEvent) {
+  async function searchSkills(event?: FormEvent) {
     event?.preventDefault();
     if (query.trim().length < 2) { setError("Masukkan minimal 2 karakter untuk mencari skill."); return; }
     setBusy(true); setError("");
