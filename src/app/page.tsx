@@ -227,7 +227,8 @@ export default function HomePage() {
       try {
         const {data}=await supabase.auth.getSession();
         const token=data.session?.access_token;if(!token)return;
-        const base=(process.env.NEXT_PUBLIC_NEXORA_API_URL||"https://nexora-backend-mocha.vercel.app").replace(/\/+$/,"");
+        const configuredBase=process.env.NEXT_PUBLIC_NEXORA_API_URL||"https://nexora-backend-mocha.vercel.app";
+        const base=configuredBase.endsWith("/")?configuredBase.slice(0,-1):configuredBase;
         const response=await fetch(base+"/api/models",{headers:{Authorization:"Bearer "+token}});
         const payload=await response.json();if(!response.ok)throw new Error(payload.error||"Model gagal dimuat.");
         if(cancelled)return;
