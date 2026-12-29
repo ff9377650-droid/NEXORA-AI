@@ -1,0 +1,128 @@
+"use client";
+
+import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { Search, Upload, Download, Trash2, X, LoaderCircle, PackageCheck, ShieldAlert, ExternalLink } from "lucide-react";
+import { supabase } from "@/lib/supabase";
+
+const API = (process.env.NEXT_PUBLIC_NEXORA_API_URL || "https://nexora-backend-mocha.vercel.app").replace(/\/$/, "");
+
+export type InstalledSkill = {
+  id: string;
+  name: string;
+  description: string;
+  content: string;
+  source: string;
+  sourceUrl?: string;
+  installedAt: number;
+  allowedModels?: string[];
+  requiredTools?: string[];
+};
+
+type SearchSkill = { id: string; name: string; source: string; installs: number; url: string; installUrl: string };
+
+function slugify(value: string) {
+  return value.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 48) || "custom-skill";
+}
+function metadata(content: string, fallback: string) {
+  const block = content.match(/^---\s*\n([\s\S]*?)\n---/);
+  const front = block?.[1] || "";
+  const field = (name: string) => front.match(new RegExp("^\\s*" + name + "\\s*:\\s*(.+)$", "im"))?.[1]?.trim().replace(/^['"]|['"]$/g, "");
+  const list = (name: string) => {
+    const value = field(name);
+    if (!value) return [];
+    return value.replace(/^\[|\]$/g, "").split(",").map(x => x.trim().replace(/^['"]|['"]$/g, "")).filter(Boolean);
+  };
+  return {
+    name: field("name") || fallback,
+    description: field("description") || "Skill instruksi khusus untuk AI.",
+    allowedModels: list("models").concat(list("compatible-models")),
+    requiredTools: list("required-tools").concat(list("allowed-tools"))
+  };
+}
+
+export function SkillsManager({ open, installed, onInstall, onRemove, onClose }: {
+  open: boolean;
+  installed: InstalledSkill[];
+  onInstall: (skill: InstalledSkill) => void;
+  onRemove: (id: string) => void;
+  onClose: () => void;
+}) {
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<SearchSkill[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [installing, setInstalling] = useState("");
+  const [tab, setTab] = useState<"discover" | "installed">("discover");
+  const [error, setError] = useState("");
+  const uploadRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => { if (!open) { setError(""); setQuery(""); setResults([]); } }, [open]);
+  if (!open) return null;
+
+  async function authHeaders() {
+    const { data } = await supabase.auth.getSession();
+    if (!data.session?.access_token) throw new Error("Sesi login tidak ditemukan.");
+    return { Authorization: "Bearer " + data.session.access_token };
+  }
+  async function searchSkills(event?: React.FormEvent) {
+    event?.preventDefault();
+    if (query.trim().length < 2) { setError("Masukkan minimal 2 karakter untuk mencari skill."); return; }
+    setBusy(true); setError("");
+    try {
+      const response = await fetch(API + "/api/skills?action=search&q=" + encodeURIComponent(query.trim()), { headers: await authHeaders() });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Pencarian skill gagal.");
+      setResults(Array.isArray(data.skills) ? data.skills : []);
+    } catch (e) { setError(e instanceof Error ? e.message : "Pencarian skill gagal."); }
+    finally { setBusy(false); }
+  }
+  async function installRemote(item: SearchSkill) {
+    if (installed.some(skill => skill.id === item.id)) { setError("Skill ini sudah terpasang."); return; }
+    setInstalling(item.id); setError("");
+    try {
+      const response = await fetch(API + "/api/skills?action=install&id=" + encodeURIComponent(item.id), { headers: await authHeaders() });
+      const data = await response.json();
+      if (!response.ok || !data.skill?.content) throw new Error(data.error || "Skill gagal dipasang.");
+      const meta = metadata(data.skill.content, data.skill.name || item.name);
+      onInstall({ ...data.skill, ...meta, id: item.id, installedAt: Date.now() });
+      setTab("installed");
+    } catch (e) { setError(e instanceof Error ? e.message : "Skill gagal dipasang."); }
+    finally { setInstalling(""); }
+  }
+  async function uploadSkill(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    setError("");
+    try {
+      if (!/\.(md|txt)$/i.test(file.name)) throw new Error("Gunakan file .md atau .txt. File executable tidak diizinkan.");
+      if (file.size > 200 * 1024) throw new Error("Ukuran skill maksimal 200 KB.");
+      const content = await file.text();
+      if (!content.trim()) throw new Error("File skill kosong.");
+      const meta = metadata(content, file.name.replace(/\.(md|txt)$/i, ""));
+      const id = "local/" + slugify(meta.name);
+      if (installed.some(skill => skill.id === id)) throw new Error("Skill dengan nama tersebut sudah terpasang.");
+      onInstall({ id, name: meta.name, description: meta.description, content, source: "Upload lokal", installedAt: Date.now(), allowedModels: meta.allowedModels, requiredTools: meta.requiredTools });
+      setTab("installed");
+    } catch (e) { setError(e instanceof Error ? e.message : "File skill tidak dapat dibaca."); }
+    finally { event.target.value = ""; }
+  }
+
+  return <div className="nx-skill-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
+    <section className="nx-skill-manager" role="dialog" aria-modal="true" aria-labelledby="nx-skill-title">
+      <header className="nx-skill-head"><div><span className="nx-eyebrow">NEXORA EXTENSIONS</span><h2 id="nx-skill-title">Plugin &amp; Skills</h2><p>Pasang instruksi tambahan sebelum memanggilnya dari chat.</p></div><button type="button" onClick={onClose} aria-label="Tutup"><X size={19}/></button></header>
+      <div className="nx-skill-tabs"><button className={tab === "discover" ? "active" : ""} onClick={() => setTab("discover")}>Cari Skills</button><button className={tab === "installed" ? "active" : ""} onClick={() => setTab("installed")}>Terpasang ({installed.length})</button></div>
+      {tab === "discover" ? <>
+        <form className="nx-skill-search" onSubmit={searchSkills}><Search size={17}/><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Cari skill, misalnya frontend design..." /><button type="submit" disabled={busy}>{busy ? <LoaderCircle className="nx-spin"/> : "Cari"}</button></form>
+        <div className="nx-skill-upload"><span>Atau pasang skill milik sendiri (.md / .txt)</span><button type="button" onClick={() => uploadRef.current?.click()}><Upload size={16}/> Upload Skill</button><input ref={uploadRef} hidden type="file" accept=".md,.txt,text/markdown,text/plain" onChange={uploadSkill}/></div>
+        <div className="nx-skill-results">{busy ? <p className="nx-skill-empty">Mencari katalog Skills.sh...</p> : results.length ? results.map(item => {
+          const isInstalled = installed.some(skill => skill.id === item.id);
+          return <article className="nx-skill-card" key={item.id}><div className="nx-skill-card-main"><strong>{item.name}</strong><small>{item.source} · {item.installs.toLocaleString("id-ID")} installs</small><a href={item.url || "https://skills.sh"} target="_blank" rel="noopener noreferrer">Lihat sumber <ExternalLink size={12}/></a></div><button type="button" disabled={isInstalled || !!installing} onClick={() => installRemote(item)}>{isInstalled ? <><PackageCheck size={15}/> Terpasang</> : installing === item.id ? <LoaderCircle className="nx-spin"/> : <><Download size={15}/> Pasang</>}</button></article>;
+        }) : <p className="nx-skill-empty">Cari skill dari katalog komunitas. Hasil pencarian akan menampilkan skill yang tersedia.</p>}</div>
+      </> : <>
+        <div className="nx-skill-upload"><span>Skill terpasang hanya tersimpan di akun/peramban ini.</span><button type="button" onClick={() => uploadRef.current?.click()}><Upload size={16}/> Upload Skill</button><input ref={uploadRef} hidden type="file" accept=".md,.txt,text/markdown,text/plain" onChange={uploadSkill}/></div>
+        <div className="nx-skill-results">{installed.length ? installed.map(skill => <article className="nx-skill-card" key={skill.id}><div className="nx-skill-card-main"><strong>{skill.name}</strong><small>/{skill.id.split("/").pop()} · {skill.source}</small><small>{skill.description}</small></div><button className="remove" type="button" onClick={() => onRemove(skill.id)}><Trash2 size={15}/> Hapus</button></article>) : <p className="nx-skill-empty">Belum ada skill terpasang. Cari atau upload skill untuk memulai.</p>}</div>
+      </>}
+      {error && <div className="nx-skill-error"><ShieldAlert size={15}/>{error}</div>}
+      <footer className="nx-skill-foot">Skills adalah instruksi teks. File executable tidak dijalankan. Periksa isi dan sumber skill sebelum memasangnya.</footer>
+    </section>
+  </div>;
+}
