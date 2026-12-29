@@ -298,8 +298,12 @@ export default function HomePage() {
     const apiBase = (process.env.NEXT_PUBLIC_NEXORA_API_URL || "https://nexora-backend-mocha.vercel.app").replace(/\/$/, "");
     if (apiBase) {
       setModelsLoading(true);
-      fetch(`${apiBase}/api/models`)
-        .then(response => response.json())
+      supabase.auth.getSession().then(({ data: sessionData }) => {
+        const token = sessionData.session?.access_token;
+        if (!token) throw new Error("Sesi login tidak ditemukan.");
+        return fetch(`${apiBase}/api/models`, { headers: { Authorization: "Bearer " + token } });
+      })
+        .then(response => { if (!response.ok) throw new Error("Katalog model gagal dimuat."); return response.json(); })
         .then(payload => {
           const available: AIModel[] = Array.isArray(payload.models) ? payload.models : [];
           setModels(available);
