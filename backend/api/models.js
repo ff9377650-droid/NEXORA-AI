@@ -132,7 +132,12 @@ module.exports = async function handler(req, res) {
   try {
     const access=await hasPremiumAccess(req);
     if(!access.valid)return res.status(401).json({error:"Silakan login untuk memuat model AI."});
-    const entries = await Promise.all(Object.entries(PROVIDERS).map(async ([provider, config]) => {
+    // Free accounts never query the BangunWeb catalog. They only receive
+    // models from the free providers configured for NEXORA (Groq/Cloudflare).
+    const visibleProviders = Object.entries(PROVIDERS).filter(([provider]) =>
+      access.premium || provider !== "bangunweb"
+    );
+    const entries = await Promise.all(visibleProviders.map(async ([provider, config]) => {
       try {
         return await loadProviderModels(provider, config);
       } catch (error) {
@@ -147,7 +152,7 @@ module.exports = async function handler(req, res) {
       }
     }));
 
-    const models = entries.flatMap(entry => entry.models || []).filter(model => access.premium || model.provider !== "bangunweb");
+    const models = entries.flatMap(entry => entry.models || []);
     res.setHeader("Cache-Control", "no-store, max-age=0");
     return res.status(200).json({
       success: true,
