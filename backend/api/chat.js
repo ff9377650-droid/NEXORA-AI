@@ -157,7 +157,7 @@ module.exports = async function handler(req, res) {
 
     const validMessages = messages.every(item => {
       if (!item || !["system", "user", "assistant"].includes(item.role)) return false;
-      if (typeof item.content === "string") return item.content.length <= 20000;
+      if (typeof item.content === "string") return item.role === "system" ? item.content.length <= 60000 : item.content.length <= 20000;
       if (!Array.isArray(item.content) || item.content.length > 8) return false;
       return item.content.every(part => {
         if (!part || typeof part !== "object") return false;
