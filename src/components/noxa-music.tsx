@@ -325,7 +325,7 @@ export function NoxaMusicPanel() {
     }
   }
 
-  function playJamendoTrack(track: JamendoTrack) {
+  async function playJamendoTrack(track: JamendoTrack) {
     if (selectedYoutube) stopYouTubePlayback();
     setSelectedYoutube(null);
     const id = `jamendo-${track.id}`;
