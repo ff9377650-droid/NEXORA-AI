@@ -40,7 +40,7 @@ module.exports = async function handler(req, res) {
       const query = String(req.query.q || "").trim();
       if (query.length < 2) return json(res, 200, { skills: [] });
       if (query.length > 100) return json(res, 400, { error: "Kata pencarian terlalu panjang." });
-      const upstream = await fetch("https://skills.sh/api/search?q=" + encodeURIComponent(query) + "&limit=20", {
+      const upstream = await fetch("https://skills.sh/api/v1/skills/search?q=" + encodeURIComponent(query) + "&limit=20", {
         headers: { Accept: "application/json", "User-Agent": "NEXORA-AI-Skills/1.0" },
         signal: AbortSignal.timeout(18000)
       });
@@ -62,7 +62,7 @@ module.exports = async function handler(req, res) {
       const match = id.match(/^([a-z0-9_.-]+)\/([a-z0-9_.-]+)\/([a-z0-9_.-]+)$/i);
       if (!match) return json(res, 400, { error: "ID skill tidak valid." });
       const [, owner, repo, slug] = match;
-      const detailUrl = "https://skills.sh/api/download/" + [owner, repo, slug].map(encodeURIComponent).join("/");
+      const detailUrl = "https://skills.sh/api/v1/skills/" + [owner, repo, slug].map(encodeURIComponent).join("/");
       const detailResponse = await fetch(detailUrl, {
         headers: { Accept: "application/json", "User-Agent": "NEXORA-AI-Skills/1.0" },
         signal: AbortSignal.timeout(20000)
