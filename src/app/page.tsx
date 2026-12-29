@@ -10,6 +10,7 @@ import { supabase } from "@/lib/supabase";
 import { NoxaMusicPanel } from "@/components/noxa-music";
 import { ModelPanel, NewsPanel, WeatherPanel, type NexoraModel } from "@/components/nexora-features";
 import { SkillsManager, type InstalledSkill } from "@/components/skills-manager";
+import { BangunWebSuite } from "@/components/bangunweb-suite";
 
 type Section = "Noxa Music" | "Dashboard" | "AI Workspace" | "Riwayat Chat" | "Library" | "Profil" | "Pengaturan" | "Developer" | "Saldo Token" | "Top Up" | "Pembayaran" | "Admin";
 type AIModel = { id: string; model: string; provider: string; providerName: string; name: string; contextLength?: number | null; pricing?: unknown };
@@ -1043,6 +1044,7 @@ export default function HomePage() {
                                  localStorage.setItem("nexora-model", modelId);
                                }}
                              />
+                <BangunWebSuite premium={premiumAccess} tokenBalance={tokenBalance} onTopUp={() => setSection("Top Up")} />
                 {chatMessages.length === 0 && <div className="chat-welcome"><div className="chat-mark">N</div><h2>{tr("Ruang kerja Anda dimulai di sini.", "Your workspace starts here.")}</h2><p>{tr("Pilih model AI dan mulai percakapan dengan NEXORA.", "Choose an AI model and start a conversation with NEXORA.")}</p></div>}
                 {chatMessages.map((item, i) => <div className={`local-message ${item.role === "assistant" ? "assistant-message" : "user-message"}`} key={i}><strong>{item.role === "assistant" ? "NEXORA AI" : "YOU"}</strong>{item.role === "assistant" ? <AssistantContent content={item.content} /> : typeof item.content === "string" ? <p>{item.content}</p> : item.content.map((part, index) => part.type === "text" ? <p key={index}>{part.text}</p> : part.type === "image_url" ? <img className="chat-attachment-image" key={index} src={part.image_url.url} alt="Lampiran chat" /> : part.type === "video_url" ? <video className="chat-attachment-video" key={index} src={part.video_url.url} controls playsInline /> : <a key={index} href={part.file.url} target="_blank" rel="noopener noreferrer">{part.file.name || "Lampiran"}</a>)}</div>)}
                 {showTokenLimitModal && <div className="token-limit-backdrop" role="presentation" onClick={() => setShowTokenLimitModal(false)}>
