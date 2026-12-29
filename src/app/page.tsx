@@ -138,7 +138,9 @@ export default function HomePage() {
   const [proofBusy, setProofBusy] = useState(false);
   const [topupBusy, setTopupBusy] = useState(false);
   const [adminData, setAdminData] = useState<any>({ orders: [], users: [], proofUrls: {} });
-  const [adminBusy, setAdminBusy] = useState(false);\n  const [usageRows, setUsageRows] = useState<UsageLedgerRow[]>([]);\n  const [usageLoading, setUsageLoading] = useState(false);
+  const [adminBusy, setAdminBusy] = useState(false);
+  const [usageRows, setUsageRows] = useState<UsageLedgerRow[]>([]);
+  const [usageLoading, setUsageLoading] = useState(false);
   const [reviewTokens, setReviewTokens] = useState<Record<string,string>>({});
   const [reviewNotes, setReviewNotes] = useState<Record<string,string>>({});
   const [showTokenLimitModal, setShowTokenLimitModal] = useState(false);
@@ -935,7 +937,9 @@ export default function HomePage() {
                 <div className="overview-card"><div className="overview-icon"><Cpu /></div><span>AI ENGINE</span><strong>{tr("Pratinjau", "Preview")}</strong><small>{tr("Integrasi AI belum diaktifkan", "AI integration not enabled")}</small></div>
               </div>
 
-              <UsageAnalytics rows={usageRows} loading={usageLoading} />\n\n              <div className="section-title"><div><h2>{tr("Akses cepat", "Quick access")}</h2><p>{tr("Lanjutkan ke bagian ruang kerja", "Continue to a workspace section")}</p></div></div>
+              <UsageAnalytics rows={usageRows} loading={usageLoading} />
+
+              <div className="section-title"><div><h2>{tr("Akses cepat", "Quick access")}</h2><p>{tr("Lanjutkan ke bagian ruang kerja", "Continue to a workspace section")}</p></div></div>
               <div className="quick-grid">
                 <button onClick={() => setSection("Noxa Music")}><Disc3 /><span><strong>Noxa Music</strong><small>{tr("Pemutar musik tanpa iklan", "Ad-free music player")}</small></span><ArrowUpRight /></button>
                 <button onClick={() => setSection("AI Workspace")}><MessageSquare /><span><strong>AI Workspace</strong><small>{tr("Buka antarmuka percakapan", "Open chat interface")}</small></span><ArrowUpRight /></button>
