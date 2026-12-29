@@ -41,7 +41,7 @@ function cors(req, res) {
 }
 
 async function hasPremiumAccess(req) {
-  const base=process.env.SUPABASE_URL?.replace(/\\/$/,"");
+  const base=process.env.SUPABASE_URL?.replace(/\/$/,"");
   const anon=process.env.SUPABASE_ANON_KEY,service=process.env.SUPABASE_SERVICE_ROLE_KEY;
   const authorization=req.headers.authorization||"";
   if(!base||!anon||!service||!authorization.startsWith("Bearer "))return {valid:false,premium:false};
