@@ -65,7 +65,7 @@ async function getWalletBalance(userId) {
 }
 
 async function hasPremiumAccess(userId) {
-  const base = process.env.SUPABASE_URL?.replace(/\\/$/, "");
+  const base = process.env.SUPABASE_URL?.replace(/\/$/, "");
   const response = await fetch(`${base}/rest/v1/nexora_topup_orders?user_id=eq.${encodeURIComponent(userId)}&status=eq.approved&amount_idr=gte.25000&select=id&limit=1`, {
     headers: supabaseAdminHeaders(), signal: AbortSignal.timeout(12000)
   });
