@@ -61,6 +61,18 @@ function renderRichText(source: string) {
     });
   });
 }
+type UsageLedgerRow = { entry_type: string; amount: number; description: string | null; created_at: string };
+function UsageAnalytics({ rows, loading }: { rows: UsageLedgerRow[]; loading: boolean }) {
+ const days=Array.from({length:7},(_,index)=>{const date=new Date();date.setHours(0,0,0,0);date.setDate(date.getDate()-(6-index));const key=date.toLocaleDateString("en-CA");const entries=rows.filter(row=>row.entry_type==="usage"&&new Date(row.created_at).toLocaleDateString("en-CA")===key);return{label:date.toLocaleDateString("id-ID",{weekday:"short"}),requests:entries.length,output:entries.reduce((sum,row)=>sum+Number(row.description?.match(/output=(\d+)/i)?.[1]||0),0)};});
+ const maxRequests=Math.max(1,...days.map(x=>x.requests)),maxOutput=Math.max(1,...days.map(x=>x.output));
+ const counts=new Map<string,number>();rows.filter(row=>row.entry_type==="usage").forEach(row=>{const model=row.description?.match(/^AI usage:\s*(.*?)\s*\|/i)?.[1]||"Model tidak tercatat";counts.set(model,(counts.get(model)||0)+1);});
+ const models=[...counts.entries()].sort((a,b)=>b[1]-a[1]).slice(0,5),totalRequests=days.reduce((a,x)=>a+x.requests,0),totalOutput=days.reduce((a,x)=>a+x.output,0);
+ return <section className="usage-analytics"><div className="usage-heading"><div><h2>Analitik penggunaan AI</h2><p>Statistik 7 hari terakhir dari aktivitas akun Anda.</p></div><span className="usage-period">7 HARI</span></div>
+ {loading?<p className="usage-empty">Memuat analitik...</p>:<><div className="usage-metrics"><div><span>Total request</span><strong>{totalRequests.toLocaleString("id-ID")}</strong><small>Permintaan AI berhasil</small></div><div><span>Token keluaran</span><strong>{totalOutput.toLocaleString("id-ID")}</strong><small>Completion tokens</small></div><div><span>Model digunakan</span><strong>{models.length}</strong><small>Model berbeda tercatat</small></div></div>
+ <div className="usage-charts">{[{title:"Request per hari",key:"requests" as const,max:maxRequests},{title:"Token keluaran per hari",key:"output" as const,max:maxOutput}].map(chart=><div className="usage-chart-card" key={chart.key}><h3>{chart.title}</h3><div className="usage-bars">{days.map(day=><div className="usage-bar-column" key={day.label}><strong>{day[chart.key].toLocaleString("id-ID")}</strong><div className="usage-bar-track"><i className={chart.key==="output"?"output":""} style={{height:(day[chart.key]/chart.max*100)+"%"}}/></div><small>{day.label}</small></div>)}</div></div>)}</div>
+ <div className="usage-models"><h3>Model yang digunakan</h3>{models.length?models.map(([model,count])=><div className="usage-model-row" key={model}><span title={model}>{model}</span><strong>{count} request</strong></div>):<p className="usage-empty">Belum ada penggunaan AI tercatat dalam 7 hari terakhir.</p>}</div></>}</section>;
+}
+
 function AssistantContent({ content }: { content: string | ChatContentPart[] }) {
   if (typeof content === "string") return <div className="assistant-rich-content">{renderRichText(content)}</div>;
   return <div className="assistant-rich-content">{content.map((part, index) => {
@@ -126,7 +138,7 @@ export default function HomePage() {
   const [proofBusy, setProofBusy] = useState(false);
   const [topupBusy, setTopupBusy] = useState(false);
   const [adminData, setAdminData] = useState<any>({ orders: [], users: [], proofUrls: {} });
-  const [adminBusy, setAdminBusy] = useState(false);
+  const [adminBusy, setAdminBusy] = useState(false);\n  const [usageRows, setUsageRows] = useState<UsageLedgerRow[]>([]);\n  const [usageLoading, setUsageLoading] = useState(false);
   const [reviewTokens, setReviewTokens] = useState<Record<string,string>>({});
   const [reviewNotes, setReviewNotes] = useState<Record<string,string>>({});
   const [showTokenLimitModal, setShowTokenLimitModal] = useState(false);
@@ -219,6 +231,13 @@ export default function HomePage() {
       await loadAdminDashboard();
     } catch (error) { setNotice(error instanceof Error ? error.message : "Verifikasi gagal."); }
   }
+
+  useEffect(() => {
+    if (!loggedIn) { setUsageRows([]); return; }
+    let cancelled=false;
+    const loadUsage=async()=>{setUsageLoading(true);try{const since=new Date();since.setDate(since.getDate()-6);since.setHours(0,0,0,0);const {data,error}=await supabase.from("nexora_token_ledger").select("entry_type,amount,description,created_at").gte("created_at",since.toISOString()).order("created_at",{ascending:true}).limit(1000);if(error)throw error;if(!cancelled)setUsageRows((data||[]) as UsageLedgerRow[]);}catch(error){if(!cancelled)setNotice(error instanceof Error?"Analitik gagal dimuat: "+error.message:"Analitik gagal dimuat.");}finally{if(!cancelled)setUsageLoading(false);}};
+    loadUsage();return()=>{cancelled=true;};
+  }, [loggedIn]);
 
   useEffect(() => {
     if (!loggedIn) return;
@@ -916,7 +935,7 @@ export default function HomePage() {
                 <div className="overview-card"><div className="overview-icon"><Cpu /></div><span>AI ENGINE</span><strong>{tr("Pratinjau", "Preview")}</strong><small>{tr("Integrasi AI belum diaktifkan", "AI integration not enabled")}</small></div>
               </div>
 
-              <div className="section-title"><div><h2>{tr("Akses cepat", "Quick access")}</h2><p>{tr("Lanjutkan ke bagian ruang kerja", "Continue to a workspace section")}</p></div></div>
+              <UsageAnalytics rows={usageRows} loading={usageLoading} />\n\n              <div className="section-title"><div><h2>{tr("Akses cepat", "Quick access")}</h2><p>{tr("Lanjutkan ke bagian ruang kerja", "Continue to a workspace section")}</p></div></div>
               <div className="quick-grid">
                 <button onClick={() => setSection("Noxa Music")}><Disc3 /><span><strong>Noxa Music</strong><small>{tr("Pemutar musik tanpa iklan", "Ad-free music player")}</small></span><ArrowUpRight /></button>
                 <button onClick={() => setSection("AI Workspace")}><MessageSquare /><span><strong>AI Workspace</strong><small>{tr("Buka antarmuka percakapan", "Open chat interface")}</small></span><ArrowUpRight /></button>
