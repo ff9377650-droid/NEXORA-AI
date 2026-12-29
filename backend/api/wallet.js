@@ -67,7 +67,9 @@ module.exports=async function handler(req,res){
         db("nexora_wallets?select=token_balance&user_id=eq."+encodeURIComponent(user.id)+"&limit=1"),
         db("nexora_topup_orders?select=id,order_code,amount_idr,package_tokens,credited_tokens,status,created_at,expires_at,submitted_at,reviewed_at,admin_note&user_id=eq."+encodeURIComponent(user.id)+"&order=created_at.desc&limit=30")
       ]);
-      return res.status(200).json({success:true,tokenBalance:wallets?.[0]?.token_balance||0,orders:orders||[]});
+      const premiumRows=await db("nexora_topup_orders?select=id&user_id=eq."+encodeURIComponent(user.id)+"&status=eq.approved&amount_idr=gte.25000&limit=1");
+      const premiumAccess=Array.isArray(premiumRows)&&premiumRows.length>0;
+      return res.status(200).json({success:true,tokenBalance:wallets?.[0]?.token_balance||0,orders:orders||[],premiumAccess,premiumMinimumIdr:25000,accessTier:premiumAccess?"premium":"free"});
     }
     if(req.method==="GET"&&action==="admin"){
       if(!await isAdmin(user.id))return fail(res,403,"Akses admin diperlukan.");
