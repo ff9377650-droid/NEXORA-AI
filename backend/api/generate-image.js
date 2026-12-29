@@ -41,6 +41,7 @@ module.exports = async function handler(req, res) {
   if (!cors(req, res, "POST")) return res.status(403).json({ error: "Origin not allowed" });
   if (req.method === "OPTIONS") return res.status(204).end();
   if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
+  try {
   if (!(await verifyUser(req))) return res.status(401).json({ error: "Authentication required or session expired" });
   const base=process.env.SUPABASE_URL?.replace(/\/$/,"");
   const service=process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -64,5 +65,9 @@ module.exports = async function handler(req, res) {
   } catch(error) {
     console.error("BangunWeb image generation:",error?.message||error);
     return res.status(502).json({error:error?.message||"BangunWeb gagal membuat gambar.",tokenCharged:false});
+  }
+  } catch (error) {
+    console.error("NEXORA image API error:", error?.message || error);
+    return res.status(502).json({ error: error?.message || "Layanan gambar sementara tidak tersedia.", tokenCharged: false });
   }
 };
