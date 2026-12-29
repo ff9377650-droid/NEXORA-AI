@@ -33,37 +33,17 @@ module.exports = async function handler(req, res) {
   if (req.method === "OPTIONS") return res.status(204).end();
   if (req.method !== "GET") return res.status(405).json({ error: "Method not allowed" });
   if (!(await verifyUser(req))) return res.status(401).json({ error: "Authentication required or session expired" });
-  const models = [];
-  const providers = [];
-  if (process.env.RUNCOMPUTER_API_KEY) {
-    try {
-      const response = await fetch("https://api.runcomputer.id/v1/models", {
-        headers: { Authorization: "Bearer " + process.env.RUNCOMPUTER_API_KEY, Accept: "application/json" },
-        signal: AbortSignal.timeout(20000)
-      });
-      if (!response.ok) throw new Error("Runcomputer model catalog returned " + response.status);
-      const payload = await response.json();
-      const items = Array.isArray(payload.data) ? payload.data : Array.isArray(payload.models) ? payload.models : [];
-      const imageItems = items.filter(item => {
-        const modalities = item.architecture?.output_modalities || item.output_modalities || item.modalities || [];
-        return modalities.some(value => String(value).toLowerCase().includes("image")) ||
-          /image|vision.*generation|text-to-image/i.test(String(item.id || item.name || item.description || ""));
-      });
-      for (const item of imageItems) {
-        const rawId = String(item.id || item.name || "").replace(/^models\\//, "");
-        if (!rawId) continue;
-        models.push({ id: "runcomputer:" + rawId, name: item.name || rawId, provider: "Runcomputer", outputModalities: ["image"], supportedParameters: item.supportedParameters || item.supported_parameters || {} });
-      }
-      providers.push({ provider: "Runcomputer", available: imageItems.length > 0 });
-    } catch (error) {
-      console.error("Runcomputer image catalog:", error?.message || error);
-      providers.push({ provider: "Runcomputer", available: false, error: "Katalog gambar Runcomputer tidak tersedia." });
-    }
-  } else providers.push({ provider: "Runcomputer", available: false, error: "RUNCOMPUTER_API_KEY belum dikonfigurasi." });
-  if (process.env.BANGUNWEB_API_KEY) {
-    for (const item of BANGUNWEB_MODELS) models.push({ ...item, id: "bangunweb:" + item.id, provider: "BangunWeb", outputModalities: ["image"] });
-    providers.push({ provider: "BangunWeb", available: true });
-  } else providers.push({ provider: "BangunWeb", available: false, error: "BANGUNWEB_API_KEY belum dikonfigurasi." });
-  res.setHeader("Cache-Control", "no-store, max-age=0");
-  return res.status(200).json({ success: true, count: models.length, providers, models });
+  const base=process.env.SUPABASE_URL?.replace(/\\/$/,"");
+  const service=process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if(!base||!service)return res.status(503).json({error:"Konfigurasi database belum lengkap."});
+  const userResponse=await fetch(base+"/auth/v1/user",{headers:{apikey:process.env.SUPABASE_ANON_KEY,Authorization:req.headers.authorization},signal:AbortSignal.timeout(12000)});
+  if(!userResponse.ok)return res.status(401).json({error:"Sesi login tidak valid."});
+  const user=await userResponse.json();
+  const premiumResponse=await fetch(base+"/rest/v1/nexora_topup_orders?user_id=eq."+encodeURIComponent(user.id)+"&status=eq.approved&amount_idr=gte.25000&select=id&limit=1",{headers:{apikey:service,Authorization:"Bearer "+service},signal:AbortSignal.timeout(12000)});
+  if(!premiumResponse.ok)return res.status(503).json({error:"Status premium gagal diperiksa."});
+  const premiumRows=await premiumResponse.json();
+  if(!premiumRows.length)return res.status(403).json({error:"Generate Image dan HD Image hanya tersedia untuk akun Premium. Top up minimal Rp25.000.",code:"PREMIUM_REQUIRED"});
+  const models=BANGUNWEB_MODELS.map(item=>({...item,id:"bangunweb:"+item.id,provider:"BangunWeb",outputModalities:["image"]}));
+  res.setHeader("Cache-Control","no-store, max-age=0");
+  return res.status(200).json({success:true,count:models.length,providers:[{provider:"BangunWeb",available:Boolean(process.env.BANGUNWEB_API_KEY)}],models:process.env.BANGUNWEB_API_KEY?models:[]});
 };
