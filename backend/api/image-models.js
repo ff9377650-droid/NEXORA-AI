@@ -32,6 +32,7 @@ module.exports = async function handler(req, res) {
   if (!cors(req, res, "GET")) return res.status(403).json({ error: "Origin not allowed" });
   if (req.method === "OPTIONS") return res.status(204).end();
   if (req.method !== "GET") return res.status(405).json({ error: "Method not allowed" });
+  try {
   if (!(await verifyUser(req))) return res.status(401).json({ error: "Authentication required or session expired" });
   const base=process.env.SUPABASE_URL?.replace(/\/$/,"");
   const service=process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -46,4 +47,8 @@ module.exports = async function handler(req, res) {
   const models=BANGUNWEB_MODELS.map(item=>({...item,id:"bangunweb:"+item.id,provider:"BangunWeb",outputModalities:["image"]}));
   res.setHeader("Cache-Control","no-store, max-age=0");
   return res.status(200).json({success:true,count:models.length,providers:[{provider:"BangunWeb",available:Boolean(process.env.BANGUNWEB_API_KEY)}],models:process.env.BANGUNWEB_API_KEY?models:[]});
+  } catch (error) {
+    console.error("NEXORA image model catalog error:", error?.message || error);
+    return res.status(502).json({ error: error?.message || "Layanan gambar sementara tidak tersedia.", tokenCharged: false });
+  }
 };
