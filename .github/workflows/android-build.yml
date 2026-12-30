@@ -67,13 +67,17 @@ jobs:
         run: |
           set -euo pipefail
           test -s "$ANDROID_KEYSTORE_PATH"
-          echo "Checking PKCS12 keystore and alias..."
-          keytool -list -storetype PKCS12 \
+          echo "Checking decoded keystore file..."
+          ls -l "$ANDROID_KEYSTORE_PATH"
+          echo "Checking PKCS12 keystore and alias (password is not printed)..."
+          if ! keytool -list -storetype PKCS12 \
             -keystore "$ANDROID_KEYSTORE_PATH" \
-            -storepass:env ANDROID_KEYSTORE_PASSWORD \
-            -alias "$ANDROID_KEY_ALIAS" >/dev/null
+            -storepass "$ANDROID_KEYSTORE_PASSWORD" \
+            -alias "$ANDROID_KEY_ALIAS"; then
+            echo "::error::Keystore validation failed. Check ANDROID_KEYSTORE_PASSWORD and ANDROID_KEY_ALIAS against the original Termux keystore."
+            exit 1
+          fi
           echo "Keystore and alias are valid."
-          echo "PKCS12 uses the keystore password for the private key; Gradle will use the same password."
           echo "Release signing validation passed."
 
       - name: Build Signed Release APK
