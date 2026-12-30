@@ -200,6 +200,8 @@ export default function HomePage() {
   const [topupBusy, setTopupBusy] = useState(false);
   const [adminData, setAdminData] = useState<any>({ orders: [], users: [], proofUrls: {} });
   const [adminBusy, setAdminBusy] = useState(false);
+  const [selectedAdminUser, setSelectedAdminUser] = useState<any>(null);
+  const [paymentSuccess, setPaymentSuccess] = useState(false);
   const [usageRows, setUsageRows] = useState<UsageLedgerRow[]>([]);
   const [usageLoading, setUsageLoading] = useState(false);
   const [reviewTokens, setReviewTokens] = useState<Record<string,string>>({});
@@ -241,6 +243,7 @@ export default function HomePage() {
     try {
       const result = await walletRequest("create-order", "POST", { packageId: selectedPackageId });
       if (!result?.order?.id || !result?.order?.expires_at) throw new Error("Server tidak mengembalikan detail pesanan. Silakan coba lagi.");
+      setPaymentSuccess(false);
       setActiveOrder(result.order);
       setTopupOrderId(result.order.order_code || "");
       setPaymentNow(Date.now());
@@ -294,6 +297,46 @@ export default function HomePage() {
       await loadAdminDashboard();
     } catch (error) { setNotice(error instanceof Error ? error.message : "Verifikasi gagal."); }
   }
+
+  useEffect(() => {
+    if (!loggedIn) return;
+    let cancelled = false;
+    const reportDevice = async () => {
+      try {
+        await walletRequest("track-device", "POST", {
+          platform: typeof navigator !== "undefined" ? navigator.platform : "unknown"
+        });
+      } catch (error) {
+        if (!cancelled) console.warn("Device monitoring report unavailable.");
+      }
+    };
+    void reportDevice();
+    return () => { cancelled = true; };
+  }, [loggedIn]);
+
+  useEffect(() => {
+    if (section !== "Pembayaran" || !activeOrder?.id || activeOrder.status !== "under_review" || paymentSuccess) return;
+    let cancelled = false;
+    const checkPayment = async () => {
+      try {
+        const result = await walletRequest("wallet");
+        if (cancelled) return;
+        setWalletOrders(result.orders || []);
+        setTokenBalance(Number(result.tokenBalance || 0));
+        setPremiumAccess(Boolean(result.premiumAccess));
+        const order = (result.orders || []).find((item: any) => item.id === activeOrder.id);
+        if (order?.status === "approved") {
+          setActiveOrder(order);
+          setPaymentSuccess(true);
+        } else if (order?.status === "rejected") {
+          setActiveOrder(order);
+        }
+      } catch {}
+    };
+    const timer = window.setInterval(() => { void checkPayment(); }, 5000);
+    void checkPayment();
+    return () => { cancelled = true; window.clearInterval(timer); };
+  }, [section, activeOrder?.id, activeOrder?.status, paymentSuccess]);
 
   useEffect(() => {
     if (!loggedIn) { setUsageRows([]); return; }
@@ -1185,7 +1228,7 @@ export default function HomePage() {
               <div className="qris-placeholder"><strong>Scan QRIS untuk membayar</strong><img className="qris-payment-image" src={`${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/nexora-public-assets/nexora-qris.webp`} alt="QRIS pembayaran NEXORA" /><p>Scan menggunakan aplikasi pembayaran yang mendukung QRIS. Masukkan nominal sesuai pesanan, lalu kirim bukti pembayaran untuk diverifikasi admin.</p></div>
               {!activeOrder && <div className="token-info-note"><strong>Belum ada pesanan aktif</strong><p>Pilih paket token dan buat pesanan terlebih dahulu untuk memulai hitung mundur pembayaran.</p><button className="token-primary-button" onClick={() => setSection("Top Up")}>Pilih Paket Token</button></div>}
               {activeOrder && <div className="token-order-summary"><span>Nomor pesanan</span><strong>{activeOrder.order_code}</strong><span>Nominal pembayaran</span><strong>{formatRupiah(Number(activeOrder.amount_idr))}</strong><span>Token paket</span><strong>{formatTokens(Number(activeOrder.package_tokens))} token</strong><span>Batas pembayaran</span><strong>{new Date(activeOrder.expires_at).toLocaleString("id-ID")}</strong><span>Sisa waktu</span><strong>{Math.max(0,Math.floor((Date.parse(activeOrder.expires_at)-paymentNow)/60000))} menit {Math.max(0,Math.floor((Date.parse(activeOrder.expires_at)-paymentNow)/1000)%60)} detik</strong></div>}
-              {activeOrder?.status === "pending" && Date.parse(activeOrder.expires_at) > paymentNow ? <><input ref={paymentProofRef} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" hidden onChange={submitPaymentProof} /><button className="token-primary-button" disabled={proofBusy} onClick={() => paymentProofRef.current?.click()}>{proofBusy ? "Mengirim bukti..." : "Kirim Bukti Pembayaran"}</button></> : <div className="token-info-note"><strong>{activeOrder?.status === "under_review" ? "Menunggu Verifikasi Admin" : "Waktu pembayaran habis"}</strong><p>{activeOrder?.status === "under_review" ? "Bukti pembayaran sudah diterima. Saldo bertambah setelah admin menyetujui transaksi." : "Pesanan kedaluwarsa. Silakan buat pesanan baru."}</p></div>}
+              {paymentSuccess && activeOrder?.status === "approved" ? <div className="payment-success-panel" role="status"><div className="payment-success-check"><svg viewBox="0 0 52 52" aria-hidden="true"><path d="M14 27l8 8 17-19" /></svg></div><strong>Pembayaran berhasil diverifikasi</strong><p>Token sudah ditambahkan ke saldo Anda.</p></div> : activeOrder?.status === "pending" && Date.parse(activeOrder.expires_at) > paymentNow ? <><input ref={paymentProofRef} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" hidden onChange={submitPaymentProof} /><button className="token-primary-button" disabled={proofBusy} onClick={() => paymentProofRef.current?.click()}>{proofBusy ? "Mengirim bukti..." : "Kirim Bukti Pembayaran"}</button></> : <div className="token-info-note"><strong>{activeOrder?.status === "under_review" ? "Menunggu Verifikasi Admin" : activeOrder?.status === "rejected" ? "Pembayaran ditolak" : "Waktu pembayaran habis"}</strong><p>{activeOrder?.status === "under_review" ? "Bukti pembayaran diterima. Halaman ini akan memperbarui status otomatis setelah admin memverifikasi." : activeOrder?.status === "rejected" ? "Silakan hubungi admin jika membutuhkan informasi lebih lanjut." : "Pesanan kedaluwarsa. Silakan buat pesanan baru."}</p></div>}
               {notice && <p className="notice" role="status">{notice}</p>}
               <button className="token-back-button" onClick={() => setSection("Top Up")}><ArrowLeft size={16} /> Kembali ke Paket</button>
             </div>
@@ -1198,7 +1241,8 @@ export default function HomePage() {
               {adminData.orders.filter((o:any)=>o.status==="under_review").length===0 && <p className="token-info-note">Belum ada bukti pembayaran yang menunggu verifikasi.</p>}
               {adminData.orders.filter((o:any)=>o.status==="under_review").map((order:any)=><div className="token-info-note" key={order.id}><strong>{order.order_code} · {formatRupiah(Number(order.amount_idr))}</strong><p>Pengguna: {adminData.users.find((u:any)=>u.id===order.user_id)?.email || order.user_id}</p>{adminData.proofUrls[order.id] && <p><a href={adminData.proofUrls[order.id]} target="_blank" rel="noreferrer">Lihat bukti pembayaran</a></p>}<label>Token yang diberikan (kosong = token paket)<input type="number" min="1" value={reviewTokens[order.id]||""} onChange={e=>setReviewTokens(v=>({...v,[order.id]:e.target.value}))} /></label><label>Catatan admin<input value={reviewNotes[order.id]||""} onChange={e=>setReviewNotes(v=>({...v,[order.id]:e.target.value}))} /></label><div className="admin-review-actions"><button className="token-primary-button" onClick={()=>reviewTopup(order.id,"approved")}>Verifikasi &amp; Tambah Token</button><button className="token-back-button" onClick={()=>reviewTopup(order.id,"rejected")}>Tolak</button></div></div>)}
               <h2>Pantau Akun Pengguna</h2>
-              <div className="token-info-note">{adminData.users.map((u:any)=><div className="settings-row" key={u.id}><div><strong>{u.email || u.id}</strong><small>Daftar: {u.created_at ? new Date(u.created_at).toLocaleDateString("id-ID") : "-"} · Login terakhir: {u.last_sign_in_at ? new Date(u.last_sign_in_at).toLocaleString("id-ID") : "Belum ada"}</small></div><span>{formatTokens(Number(u.token_balance))} token</span></div>)}</div>
+              <div className="token-info-note">{adminData.users.map((u:any)=><button type="button" className="admin-user-row" key={u.id} onClick={()=>setSelectedAdminUser(u)}><span><strong>{u.email || u.id}</strong><small>Daftar: {u.created_at ? new Date(u.created_at).toLocaleDateString("id-ID") : "-"} · Login terakhir: {u.last_sign_in_at ? new Date(u.last_sign_in_at).toLocaleString("id-ID") : "Belum ada"}</small></span><span className="admin-user-balance">{formatTokens(Number(u.token_balance))} token</span></button>)}</div>
+              {selectedAdminUser && <div className="admin-user-modal-backdrop" role="presentation" onClick={()=>setSelectedAdminUser(null)}><section className="admin-user-modal" role="dialog" aria-modal="true" aria-label="Detail pengguna" onClick={event=>event.stopPropagation()}><div className="admin-user-modal-head"><div><span className="eyebrow">DETAIL PENGGUNA</span><h3>{selectedAdminUser.email || selectedAdminUser.id}</h3></div><button type="button" onClick={()=>setSelectedAdminUser(null)} aria-label="Tutup">×</button></div><dl><dt>User ID</dt><dd>{selectedAdminUser.id}</dd><dt>Role</dt><dd>{selectedAdminUser.role || "user"}</dd><dt>Saldo token</dt><dd>{formatTokens(Number(selectedAdminUser.token_balance))}</dd><dt>Login terakhir</dt><dd>{selectedAdminUser.last_sign_in_at ? new Date(selectedAdminUser.last_sign_in_at).toLocaleString("id-ID") : "Belum ada"}</dd><dt>Platform perangkat</dt><dd>{selectedAdminUser.device_platform || "Belum dilaporkan"}</dd><dt>User agent</dt><dd className="admin-user-agent">{selectedAdminUser.user_agent || "Belum tersedia. Informasi akan muncul setelah pengguna membuka aplikasi versi terbaru."}</dd><dt>Terakhir terpantau</dt><dd>{selectedAdminUser.device_last_seen_at ? new Date(selectedAdminUser.device_last_seen_at).toLocaleString("id-ID") : "Belum tersedia"}</dd></dl><button className="token-back-button" onClick={()=>setSelectedAdminUser(null)}>Tutup detail</button></section></div>}
               <h2>Riwayat Pesanan</h2>
               {adminData.orders.map((o:any)=><div className="settings-row" key={o.id}><div><strong>{o.order_code}</strong><small>{o.status} · {formatRupiah(Number(o.amount_idr))}</small></div><span>{o.credited_tokens ? formatTokens(Number(o.credited_tokens)) : formatTokens(Number(o.package_tokens))} token</span></div>)}
             </div>
