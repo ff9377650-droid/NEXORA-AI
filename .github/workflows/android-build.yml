@@ -69,6 +69,8 @@ jobs:
           test -s "$ANDROID_KEYSTORE_PATH"
           echo "Checking decoded keystore file..."
           ls -l "$ANDROID_KEYSTORE_PATH"
+          echo "Decoded keystore SHA-256 (safe fingerprint for comparison):"
+          sha256sum "$ANDROID_KEYSTORE_PATH"
           echo "Checking PKCS12 keystore and alias (password is not printed)..."
           if ! keytool -list -storetype PKCS12 \
             -keystore "$ANDROID_KEYSTORE_PATH" \
