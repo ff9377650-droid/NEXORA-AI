@@ -58,6 +58,28 @@ jobs:
           echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/nexora-release.jks"
           echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/nexora-release.jks" >> "$GITHUB_ENV"
 
+      - name: Validate Android Release Signing
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/nexora-release.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -s "$ANDROID_KEYSTORE_PATH"
+          keytool -list -v -storetype PKCS12 \
+            -keystore "$ANDROID_KEYSTORE_PATH" \
+            -storepass:env ANDROID_KEYSTORE_PASSWORD \
+            -alias "$ANDROID_KEY_ALIAS" >/dev/null
+          keytool -certreq -storetype PKCS12 \
+            -keystore "$ANDROID_KEYSTORE_PATH" \
+            -storepass:env ANDROID_KEYSTORE_PASSWORD \
+            -keypass:env ANDROID_KEY_PASSWORD \
+            -alias "$ANDROID_KEY_ALIAS" \
+            -file "$RUNNER_TEMP/nexora-signing-check.csr" >/dev/null
+          test -s "$RUNNER_TEMP/nexora-signing-check.csr"
+          echo "Release keystore, alias, and private-key credentials validated."
+
       - name: Build Signed Release APK
         env:
           ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/nexora-release.jks
