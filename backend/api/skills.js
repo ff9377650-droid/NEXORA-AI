@@ -1,11 +1,25 @@
 function cors(req, res) {
-  const defaults = "https://nexora-ai-nu-three.vercel.app,https://localhost,capacitor://localhost,http://localhost:3000";
-  const origins = (process.env.NEXORA_ALLOWED_ORIGINS || defaults).split(",").map(value => value.trim());
+  const defaults = [
+    "https://nexora-ai-nu-three.vercel.app",
+    "https://nexora-backend-mocha.vercel.app",
+    "https://localhost",
+    "capacitor://localhost",
+    "http://localhost:3000"
+  ];
+  const configured = (process.env.NEXORA_ALLOWED_ORIGINS || "").split(",").map(value => value.trim()).filter(Boolean);
+  const origins = new Set([...defaults, ...configured]);
   const origin = req.headers.origin;
-  if (origin && !origins.includes(origin)) return false;
-  if (origin) { res.setHeader("Access-Control-Allow-Origin", origin); res.setHeader("Vary", "Origin"); }
+  // Permit this project's Vercel preview deployments without opening CORS to arbitrary sites.
+  const isNexoraVercelPreview = typeof origin === "string" &&
+    /^https:\/\/nexora-ai-[a-z0-9-]+\.vercel\.app$/i.test(origin);
+  if (origin && !origins.has(origin) && !isNexoraVercelPreview) return false;
+  if (origin) {
+    res.setHeader("Access-Control-Allow-Origin", origin);
+    res.setHeader("Vary", "Origin");
+  }
   res.setHeader("Access-Control-Allow-Methods", "GET, OPTIONS");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+  res.setHeader("Access-Control-Max-Age", "86400");
   return true;
 }
 
