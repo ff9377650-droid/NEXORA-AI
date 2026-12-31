@@ -3743,3 +3743,103 @@ input:focus-visible {
     animation: none !important;
   }
 }
+
+
+/* NEXORA SKILLS CATALOG — responsive model cards and dedicated pages */
+.nx-skill-manager { min-width: 0; }
+.nx-skill-manager * { box-sizing: border-box; }
+.nx-explore-section { min-width: 0; }
+.nx-explore-models { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.nx-explore-model {
+  width: 100%; min-height: 116px; display: flex; align-items: center;
+  justify-content: space-between; gap: 12px; text-align: left; cursor: pointer;
+  padding: 15px; border: 1px solid #e1e8f1; border-radius: 15px;
+  background: linear-gradient(145deg,#fff,#f7f9fc);
+}
+.nx-explore-model-info { display: grid; gap: 4px; min-width: 0; flex: 1; }
+.nx-explore-model-info strong { color: #263b58; font-size: 14px; line-height: 1.3; }
+.nx-explore-model-info small { color: #7b8ba1; font-size: 11px; }
+.nx-explore-model-description { display: block; color: #64748b; font-size: 11px; line-height: 1.5; overflow-wrap: anywhere; }
+.nx-explore-model-action {
+  display: inline-flex; flex: 0 0 auto; align-items: center; gap: 5px;
+  padding: 8px 10px; border: 1px solid #dce5f0; border-radius: 9px;
+  background: #f1f5fa; color: #365477; font-size: 10px; font-weight: 750;
+  white-space: nowrap;
+}
+.nx-explore-model.active { border-color: #8da8ca; background: #f2f6fc; }
+.nx-explore-model:focus-visible,.nx-skill-manager button:focus-visible { outline: 3px solid #8da8ca66; outline-offset: 2px; }
+.nx-model-skill-page,.nx-skill-detail-page {
+  min-width: 0; margin: 14px 22px 18px; padding: 18px;
+  border: 1px solid #e1e8f1; border-radius: 18px;
+  background: linear-gradient(155deg,#fff,#f8faff);
+  animation: nxSkillPopupIn .28s ease both;
+}
+.nx-skill-back {
+  display: inline-flex; align-items: center; gap: 7px; margin: 0 0 17px;
+  padding: 8px 11px; border: 1px solid #dfe7f1; border-radius: 9px;
+  background: #f6f8fb; color: #496381; font-size: 11px; font-weight: 700; cursor: pointer;
+}
+.nx-model-skill-hero { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; }
+.nx-model-mark {
+  width: 54px; height: 54px; display: grid; place-items: center; flex: 0 0 auto;
+  border: 1px solid #d9e4f2; border-radius: 17px;
+  background: linear-gradient(145deg,#edf4ff,#dfe9f7); color: #34577f;
+  font-size: 16px; font-weight: 800; letter-spacing: -.5px;
+}
+.nx-model-skill-hero h3,.nx-skill-detail-page h3 {
+  margin: 4px 0 5px; color: #20334e; font-size: 21px; letter-spacing: -.5px;
+}
+.nx-model-skill-hero p,.nx-skill-detail-page>p {
+  margin: 0; color: #7b899d; font-size: 11px; line-height: 1.6;
+}
+.nx-model-skill-page .nx-skill-search { margin: 15px 0 10px; }
+.nx-model-results { padding: 0 0 10px; }
+.nx-model-results .nx-skill-card { gap: 10px; padding: 14px 2px; }
+.nx-skill-card-actions { display: flex; flex: 0 0 auto; align-items: center; gap: 6px; }
+.nx-skill-card-actions .nx-skill-detail-button {
+  min-width: 62px; background: #fff; color: #456486; border-color: #dce5f0;
+}
+.nx-model-search-bottom { margin: 8px 0 0 !important; }
+.nx-skill-detail-page h3 { margin-bottom: 8px; }
+.nx-skill-preview-content {
+  max-height: 42vh; overflow: auto; margin: 16px 0; padding: 15px;
+  border: 1px solid #e0e7f0; border-radius: 12px; background: #f5f7fb;
+  color: #35465d; font: 11px/1.65 ui-monospace,SFMono-Regular,Consolas,monospace;
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.nx-skill-install-wide {
+  width: 100%; min-height: 48px; border: 0; border-radius: 12px;
+  background: #294568; color: #fff; font-size: 12px; font-weight: 750; cursor: pointer;
+  transition: transform .18s,box-shadow .18s,background .18s;
+}
+.nx-skill-install-wide:hover:not(:disabled) { transform: translateY(-1px); background: #203a5a; box-shadow: 0 8px 18px #263f601f; }
+.nx-skill-install-wide:disabled { opacity: .6; cursor: default; }
+@media(max-width:560px) {
+  .nx-skill-backdrop { padding: 7px; }
+  .nx-skill-manager { width: 100%; max-height: 91dvh; border-radius: 17px; }
+  .nx-skill-head { padding: 16px 15px 14px; gap: 10px; }
+  .nx-skill-brand { gap: 10px; }
+  .nx-skill-brand-icon { width: 40px; height: 40px; border-radius: 12px; }
+  .nx-skill-head h2 { font-size: 19px; }
+  .nx-skill-head p { font-size: 11px; }
+  .nx-skill-tabs { padding: 11px 15px 0; }
+  .nx-explore-section { margin: 14px 15px 10px; }
+  .nx-explore-models { grid-template-columns: 1fr; gap: 8px; }
+  .nx-explore-model { min-height: 98px; padding: 13px; }
+  .nx-explore-model-info strong { font-size: 14px; }
+  .nx-explore-model-description { font-size: 11px; }
+  .nx-explore-model-action { padding: 8px; font-size: 10px; }
+  .nx-explore-categories { grid-template-columns: 1fr; }
+  .nx-model-skill-page,.nx-skill-detail-page { margin: 12px 13px 15px; padding: 14px; border-radius: 15px; }
+  .nx-model-skill-hero { align-items: flex-start; gap: 11px; }
+  .nx-model-skill-hero h3,.nx-skill-detail-page h3 { font-size: 18px; }
+  .nx-model-mark { width: 46px; height: 46px; border-radius: 14px; }
+  .nx-model-results .nx-skill-card { align-items: flex-start; }
+  .nx-skill-card-actions { flex-direction: column; align-items: stretch; }
+  .nx-skill-card-actions button { min-width: 76px; }
+  .nx-skill-preview-content { max-height: 38dvh; font-size: 10px; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .nx-model-skill-page,.nx-skill-detail-page { animation: none !important; }
+  .nx-explore-model,.nx-skill-install-wide { transition: none !important; }
+}
