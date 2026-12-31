@@ -186,7 +186,12 @@ export default function HomePage() {
   const [notice, setNotice] = useState("");
   const [name, setName] = useState("NEXORA User");
   const [email, setEmail] = useState("");
-  const [message, setMessage] = useState("");\n  const [reportName, setReportName] = useState("");\n  const [reportText, setReportText] = useState("");\n  const [reportBusy, setReportBusy] = useState(false);\n  const [reportOpen, setReportOpen] = useState(false);\n  const [codePreview, setCodePreview] = useState<{title:string;document:string}|null>(null);
+  const [message, setMessage] = useState("");
+  const [reportName, setReportName] = useState("");
+  const [reportText, setReportText] = useState("");
+  const [reportBusy, setReportBusy] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
+  const [codePreview, setCodePreview] = useState<{title:string;document:string}|null>(null);
   const [showComposerMenu, setShowComposerMenu] = useState(false);
    const [skillsOpen, setSkillsOpen] = useState(false);
    const [installedSkills, setInstalledSkills] = useState<InstalledSkill[]>([]);
