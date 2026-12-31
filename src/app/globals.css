@@ -3843,3 +3843,70 @@ input:focus-visible {
   .nx-model-skill-page,.nx-skill-detail-page { animation: none !important; }
   .nx-explore-model,.nx-skill-install-wide { transition: none !important; }
 }
+
+
+/* Skills modal: keep the header and tabs visible while the content scrolls */
+.nx-skill-backdrop {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: 14px;
+}
+.nx-skill-manager {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-height: min(92dvh, 900px);
+  overflow: hidden;
+}
+.nx-skill-head,
+.nx-skill-tabs {
+  flex: 0 0 auto;
+}
+.nx-skill-content,
+.nx-skill-body,
+.nx-skill-main,
+.nx-explore-section {
+  min-height: 0;
+}
+.nx-skill-content {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: #aab9cc transparent;
+}
+.nx-skill-content::-webkit-scrollbar { width: 6px; }
+.nx-skill-content::-webkit-scrollbar-thumb { background: #aab9cc; border-radius: 8px; }
+.nx-skill-content::-webkit-scrollbar-track { background: transparent; }
+.nx-explore-section,
+.nx-model-skill-page,
+.nx-skill-detail-page,
+.nx-installed-section,
+.nx-skill-results {
+  overflow: visible;
+}
+.nx-model-skill-page,
+.nx-skill-detail-page {
+  max-height: none;
+}
+@media(max-width:560px) {
+  .nx-skill-backdrop {
+    align-items: stretch;
+    padding: 7px;
+  }
+  .nx-skill-manager {
+    width: 100%;
+    height: calc(100dvh - 14px);
+    max-height: calc(100dvh - 14px);
+    border-radius: 17px;
+  }
+  .nx-skill-content {
+    padding-bottom: max(18px, env(safe-area-inset-bottom));
+  }
+}
