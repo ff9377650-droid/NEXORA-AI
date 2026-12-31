@@ -1343,7 +1343,7 @@ export default function HomePage() {
           return <button key={item.name} className={section === item.name ? "dock-active" : ""} onClick={() => setSection(item.name as Section)}><Icon size={20} /><span>{item.name === "Riwayat Chat" ? "History" : item.name === "AI Workspace" ? "Workspace" : item.name}</span></button>;
         })}
       </nav>
-      <SkillsManager open={skillsOpen} installed={installedSkills} onClose={() => setSkillsOpen(false)} onInstall={skill => setInstalledSkills(current => { const next = [...current.filter(item => item.id !== skill.id), skill]; try { localStorage.setItem("nexora-installed-skills", JSON.stringify(next)); } catch {} return next; })} onRemove={id => setInstalledSkills(current => { const next = current.filter(item => item.id !== id); try { localStorage.setItem("nexora-installed-skills", JSON.stringify(next)); } catch {} return next; })} />
+      <SkillsManager open={skillsOpen} installed={installedSkills} onClose={() => setSkillsOpen(false)} onInstall={skill => setInstalledSkills(current => { const next = [...current.filter(item => item.id !== skill.id), skill]; void localDataStore("set", "installed-skills", next).catch(() => setNotice("Penyimpanan browser tidak cukup untuk menyimpan Skills.")); return next; })} onRemove={id => setInstalledSkills(current => { const next = current.filter(item => item.id !== id); try { localStorage.setItem("nexora-installed-skills", JSON.stringify(next)); } catch {} return next; })} />
     </main>
   );
 }
