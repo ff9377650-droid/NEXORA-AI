@@ -1,0 +1,16 @@
+{
+  "rewrites": [
+    {
+      "source": "/api/weather",
+      "destination": "/api/public?service=weather"
+    },
+    {
+      "source": "/api/news",
+      "destination": "/api/public?service=news"
+    },
+    {
+      "source": "/api/youtube",
+      "destination": "/api/public?service=youtube"
+    }
+  ]
+}
