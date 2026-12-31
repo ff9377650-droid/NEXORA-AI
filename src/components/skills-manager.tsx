@@ -20,6 +20,28 @@ export type InstalledSkill = {
 
 type SearchSkill = { id: string; name: string; source: string; installs: number; url: string; installUrl: string };
 
+const exploreModels = [
+  { name: "ChatGPT", provider: "OpenAI", description: "Asisten AI untuk teks, analisis, coding, dan kreativitas.", url: "https://chatgpt.com" },
+  { name: "Claude", provider: "Anthropic", description: "AI untuk penalaran, dokumen, coding, dan pekerjaan panjang.", url: "https://claude.ai" },
+  { name: "Gemini", provider: "Google", description: "Model AI untuk produktivitas, riset, dan multimodal.", url: "https://gemini.google.com" },
+  { name: "DeepSeek", provider: "DeepSeek", description: "Model AI untuk percakapan, penalaran, dan pemrograman.", url: "https://chat.deepseek.com" },
+  { name: "Mistral", provider: "Mistral AI", description: "Model AI dan asisten untuk kebutuhan umum maupun teknis.", url: "https://chat.mistral.ai" },
+  { name: "Grok", provider: "xAI", description: "Asisten AI untuk tanya jawab dan eksplorasi informasi.", url: "https://grok.com" }
+];
+const exploreCategories = [
+  { name: "Bisnis & Manajemen", query: "business strategy", description: "Strategi usaha, operasional, dan pengembangan bisnis." },
+  { name: "Keuangan & Akuntansi", query: "finance accounting", description: "Anggaran, pembukuan, dan analisis keuangan." },
+  { name: "Pendidikan", query: "education teaching", description: "Tutor, materi belajar, dan evaluasi pembelajaran." },
+  { name: "Desain & Kreatif", query: "design creative", description: "UI/UX, desain visual, dan ide kreatif." },
+  { name: "Pemrograman & Teknologi", query: "programming developer", description: "Web, aplikasi, database, dan otomasi." },
+  { name: "Marketing & Penjualan", query: "marketing sales", description: "Konten, pemasaran, riset pasar, dan penjualan." },
+  { name: "Produktivitas", query: "productivity project management", description: "Dokumen, perencanaan, dan manajemen proyek." },
+  { name: "Hukum & Administrasi", query: "legal administration", description: "Administrasi dan referensi hukum umum." },
+  { name: "Data & Riset", query: "data analysis research", description: "Analisis data, statistik, dan penelitian." },
+  { name: "Customer Service", query: "customer support", description: "Layanan pelanggan dan pengelolaan keluhan." },
+  { name: "Karier & SDM", query: "career human resources", description: "CV, rekrutmen, dan pengembangan karier." }
+];
+
 function slugify(value: string) {
   return value.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 48) || "custom-skill";
 }
@@ -111,7 +133,15 @@ export function SkillsManager({ open, installed, onInstall, onRemove, onClose }:
       <header className="nx-skill-head"><div className="nx-skill-brand"><span className="nx-skill-brand-icon"><Layers3 size={21}/></span><div><span className="nx-eyebrow">NEXORA WORKSPACE</span><h2 id="nx-skill-title">Plugin &amp; Skills</h2><p>Perluas kemampuan AI dengan skill yang kamu pasang.</p></div></div><button type="button" onClick={onClose} aria-label="Tutup"><X size={19}/></button></header>
       <div className="nx-skill-tabs"><button className={tab === "discover" ? "active" : ""} onClick={() => setTab("discover")}><Search size={14}/> Jelajahi</button><button className={tab === "installed" ? "active" : ""} onClick={() => setTab("installed")}><PackageCheck size={14}/> Terpasang <span>{installed.length}</span></button></div>
       {tab === "discover" ? <>
-        <form className="nx-skill-search" onSubmit={searchSkills}><Search size={17}/><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Cari skill, misalnya frontend design..." /><button type="submit" disabled={busy}>{busy ? <LoaderCircle className="nx-spin"/> : "Cari"}</button></form>
+        <div className="nx-explore-section">
+          <div className="nx-explore-heading"><strong>Model AI</strong><span>GPT dan Claude tetap tersedia bersama model lainnya.</span></div>
+          <div className="nx-explore-models">{exploreModels.map(model => <article className="nx-explore-model" key={model.name}><div><strong>{model.name}</strong><small>{model.provider}</small><p>{model.description}</p></div><a href={model.url} target="_blank" rel="noopener noreferrer">Buka <ExternalLink size={12}/></a></article>)}</div>
+        </div>
+        <div className="nx-explore-section">
+          <div className="nx-explore-heading"><strong>Jelajahi bidang keahlian</strong><span>Pilih bidang untuk mencari skill komunitas yang relevan.</span></div>
+          <div className="nx-explore-categories">{exploreCategories.map(category => <button type="button" key={category.name} onClick={() => { setQuery(category.query); setError(""); }}><strong>{category.name}</strong><small>{category.description}</small></button>)}</div>
+        </div>
+        <form className="nx-skill-search" onSubmit={searchSkills}><Search size={17}/><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Cari skill, misalnya frontend design..." /><button type="submit" disabled={busy}>{busy ? <LoaderCircle className="nx-spin"/> : "Cari skill"}</button></form>
         <div className="nx-skill-upload"><span><Sparkles size={15}/> Pasang skill dari file milikmu (.md / .txt)</span><button type="button" onClick={() => uploadRef.current?.click()}><Upload size={16}/> Upload Skill</button><input ref={uploadRef} hidden type="file" accept=".md,.txt,text/markdown,text/plain" onChange={uploadSkill}/></div>
         <div className="nx-skill-results">{busy ? <p className="nx-skill-empty">Mencari katalog Skills.sh...</p> : results.length ? results.map(item => {
           const isInstalled = installed.some(skill => skill.id === item.id);
