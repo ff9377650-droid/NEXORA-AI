@@ -21,12 +21,12 @@ export type InstalledSkill = {
 type SearchSkill = { id: string; name: string; source: string; installs: number; url: string; installUrl: string };
 
 const exploreModels = [
-  { name: "ChatGPT", provider: "OpenAI", description: "Asisten AI untuk teks, analisis, coding, dan kreativitas.", url: "https://chatgpt.com" },
-  { name: "Claude", provider: "Anthropic", description: "AI untuk penalaran, dokumen, coding, dan pekerjaan panjang.", url: "https://claude.ai" },
-  { name: "Gemini", provider: "Google", description: "Model AI untuk produktivitas, riset, dan multimodal.", url: "https://gemini.google.com" },
-  { name: "DeepSeek", provider: "DeepSeek", description: "Model AI untuk percakapan, penalaran, dan pemrograman.", url: "https://chat.deepseek.com" },
-  { name: "Mistral", provider: "Mistral AI", description: "Model AI dan asisten untuk kebutuhan umum maupun teknis.", url: "https://chat.mistral.ai" },
-  { name: "Grok", provider: "xAI", description: "Asisten AI untuk tanya jawab dan eksplorasi informasi.", url: "https://grok.com" }
+  { name: "ChatGPT", provider: "OpenAI", description: "Asisten AI untuk teks, analisis, coding, dan kreativitas.", url: "https://chatgpt.com", skillQuery: "openai chatgpt" },
+  { name: "Claude", provider: "Anthropic", description: "AI untuk penalaran, dokumen, coding, dan pekerjaan panjang.", url: "https://claude.ai", skillQuery: "anthropic claude" },
+  { name: "Gemini", provider: "Google", description: "Model AI untuk produktivitas, riset, dan multimodal.", url: "https://gemini.google.com", skillQuery: "google gemini" },
+  { name: "DeepSeek", provider: "DeepSeek", description: "Model AI untuk percakapan, penalaran, dan pemrograman.", url: "https://chat.deepseek.com", skillQuery: "deepseek" },
+  { name: "Mistral", provider: "Mistral AI", description: "Model AI dan asisten untuk kebutuhan umum maupun teknis.", url: "https://chat.mistral.ai", skillQuery: "mistral ai" },
+  { name: "Grok", provider: "xAI", description: "Asisten AI untuk tanya jawab dan eksplorasi informasi.", url: "https://grok.com", skillQuery: "xai grok" }
 ];
 const builtInAnimationSkill = {
   id: "nexora/ai-animation-studio",
@@ -113,6 +113,7 @@ export function SkillsManager({ open, installed, onInstall, onRemove, onClose }:
   const [installing, setInstalling] = useState("");
   const [tab, setTab] = useState<"discover" | "installed">("discover");
   const [error, setError] = useState("");
+  const [selectedExploreModel, setSelectedExploreModel] = useState<string | null>(null);
   const uploadRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => { if (!open) { setError(""); setQuery(""); setResults([]); } }, [open]);
@@ -123,12 +124,13 @@ export function SkillsManager({ open, installed, onInstall, onRemove, onClose }:
     if (!data.session?.access_token) throw new Error("Sesi login tidak ditemukan.");
     return { Authorization: "Bearer " + data.session.access_token };
   }
-  async function searchSkills(event?: FormEvent) {
+  async function searchSkills(event?: FormEvent, overrideQuery?: string) {
     event?.preventDefault();
-    if (query.trim().length < 2) { setError("Masukkan minimal 2 karakter untuk mencari skill."); return; }
+    const searchTerm = (overrideQuery ?? query).trim();
+    if (searchTerm.length < 2) { setError("Masukkan minimal 2 karakter untuk mencari skill."); return; }
     setBusy(true); setError("");
     try {
-      const response = await fetch(API + "/api/skills?action=search&q=" + encodeURIComponent(query.trim()), { headers: await authHeaders() });
+      const response = await fetch(API + "/api/skills?action=search&q=" + encodeURIComponent(searchTerm), { headers: await authHeaders() });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Pencarian skill gagal.");
       setResults(Array.isArray(data.skills) ? data.skills : []);
@@ -173,7 +175,8 @@ export function SkillsManager({ open, installed, onInstall, onRemove, onClose }:
       {tab === "discover" ? <>
         <div className="nx-explore-section">
           <div className="nx-explore-heading"><strong>Model AI</strong><span>GPT dan Claude tetap tersedia bersama model lainnya.</span></div>
-          <div className="nx-explore-models">{exploreModels.map(model => <article className="nx-explore-model" key={model.name}><div><strong>{model.name}</strong><small>{model.provider}</small><p>{model.description}</p></div><a href={model.url} target="_blank" rel="noopener noreferrer">Buka <ExternalLink size={12}/></a></article>)}</div>
+          <div className="nx-explore-models" aria-label="Pilih model AI">{exploreModels.map(model => <button type="button" className={"nx-explore-model" + (selectedExploreModel === model.name ? " active" : "")} key={model.name} aria-pressed={selectedExploreModel === model.name} onClick={() => { setSelectedExploreModel(model.name); setQuery(model.skillQuery); setResults([]); setError(""); setTab("discover"); void searchSkills(undefined, model.skillQuery); }}><span className="nx-explore-model-info"><strong>{model.name}</strong><small>{model.provider}</small><span className="nx-explore-model-description">{model.description}</span></span><span className="nx-explore-model-action">{selectedExploreModel === model.name ? "Dipilih" : "Lihat Skills"} <span aria-hidden="true">›</span></span></button>)}</div>
+        {selectedExploreModel && <div className="nx-explore-selected"><strong>Skills untuk {selectedExploreModel}</strong><span>Menampilkan hasil pencarian skill yang relevan dengan ekosistem model ini. Pilih skill untuk memasangnya.</span></div>}
         </div>
         <div className="nx-explore-section">
           <div className="nx-explore-heading"><strong>Jelajahi bidang keahlian</strong><span>Pilih bidang untuk mencari skill komunitas yang relevan.</span></div>
