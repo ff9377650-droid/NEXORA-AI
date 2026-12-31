@@ -285,7 +285,7 @@ export default function HomePage() {
     const file = event.target.files?.[0];
     if (!file || !activeOrder || proofBusy) return;
     if (!["image/jpeg","image/png","image/webp","application/pdf"].includes(file.type) || file.size > 10 * 1024 * 1024) {
-      setNotice("Bukti harus JPG, PNG, WEBP, atau PDF dengan ukuran maksimal 10 MB.");
+      setNotice("Bukti harus JPG, PNG, WEBP, atau PDF dengan ukuran maksimal 100 MB.");
       event.target.value = ""; return;
     }
     setProofBusy(true); setNotice("");
@@ -419,8 +419,8 @@ export default function HomePage() {
       return;
     }
 
-    if (file.size > 10 * 1024 * 1024) {
-      setNotice("Ukuran foto maksimal 10 MB.");
+    if (file.size > NEXORA_UPLOAD_LIMIT) {
+      setNotice("Ukuran foto maksimal 100 MB.");
       event.target.value = "";
       return;
     }
@@ -429,9 +429,7 @@ export default function HomePage() {
     reader.onload = () => {
       const result = typeof reader.result === "string" ? reader.result : "";
       try {
-        localStorage.setItem("nexora-profile-image", result);
-        setProfileImage(result);
-        setNotice("Foto profil berhasil diperbarui.");
+        void localDataStore("set", "profile-image", file).then(() => { setProfileImage(URL.createObjectURL(file)); setNotice("Foto profil berhasil diperbarui."); }).catch(() => setNotice("Penyimpanan browser tidak cukup untuk menyimpan foto ini."));
       } catch {
         setNotice("Penyimpanan penuh. Gunakan foto yang lebih kecil.");
       }
