@@ -124,7 +124,7 @@ function renderMarkdownBlocks(source: string, keyPrefix: string): React.ReactNod
   return output;
 }
 
-function renderRichText(source: string) {
+function renderRichText(source: string, onPreview: (title: string, document: string) => void) {
   const blocks = source.split(/\x60\x60\x60/);
   return blocks.map((block, blockIndex) => {
     if (blockIndex % 2 === 1) {
@@ -137,7 +137,7 @@ function renderRichText(source: string) {
       const previewDocument = isSvg
         ? "<!doctype html><html><head><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><style>html,body{margin:0;min-height:100%;display:grid;place-items:center;background:#f3f5f8}svg{width:100%;height:auto;max-height:100vh}</style></head><body>" + code + "</body></html>"
         : isHtml ? (/<html[\s>]/i.test(code) ? code : "<!doctype html><html><head><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><style>body{font-family:Arial,sans-serif;padding:16px;color:#172033}*{box-sizing:border-box}</style></head><body>" + code + "</body></html>") : "";
-      return <div className="assistant-code-wrap" key={blockIndex}><pre className="assistant-code-block"><div className="assistant-code-head"><span>{language || "CODE"}</span><button type="button" onClick={() => navigator.clipboard?.writeText(code)}>Salin kode</button></div><code>{code}</code></pre>{canPreview && <details className="assistant-code-preview"><summary>Lihat preview</summary><iframe title="Preview kode" sandbox="allow-scripts" srcDoc={previewDocument} loading="lazy" /> </details>}</div>;
+      return <div className="assistant-code-wrap" key={blockIndex}><pre className="assistant-code-block"><div className="assistant-code-head"><span>{language || "CODE"}</span><div className="assistant-code-actions"><button type="button" onClick={() => navigator.clipboard?.writeText(code)}>Salin kode</button>{canPreview && <button type="button" onClick={() => onPreview(language || "HTML", previewDocument)}>Preview</button>}</div></div><code>{code}</code></pre></div>;
     }
     return <div className="assistant-markdown" key={blockIndex}>{renderMarkdownBlocks(block, "md-" + blockIndex)}</div>;
   });
@@ -157,7 +157,7 @@ function UsageAnalytics({ rows, loading }: { rows: UsageLedgerRow[]; loading: bo
 function AssistantContent({ content }: { content: string | ChatContentPart[] }) {
   if (typeof content === "string") return <div className="assistant-rich-content">{renderRichText(content)}</div>;
   return <div className="assistant-rich-content">{content.map((part, index) => {
-    if (part.type === "text") return <div key={index}>{renderRichText(part.text)}</div>;
+    if (part.type === "text") return <div key={index}>{renderRichText(part.text, onPreview)}</div>;
     if (part.type === "image_url") return <img className="assistant-output-image" key={index} src={part.image_url.url} alt="Gambar dari AI" loading="lazy" />;
     if (part.type === "video_url") return <video className="assistant-output-video" key={index} src={part.video_url.url} controls playsInline preload="metadata" />;
     if (part.type === "file") return <a className="assistant-file-download" key={index} href={part.file.url} target="_blank" rel="noopener noreferrer" download>{part.file.name || "Unduh file"}</a>;
@@ -186,7 +186,7 @@ export default function HomePage() {
   const [notice, setNotice] = useState("");
   const [name, setName] = useState("NEXORA User");
   const [email, setEmail] = useState("");
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState("");\n  const [reportName, setReportName] = useState("");\n  const [reportText, setReportText] = useState("");\n  const [reportBusy, setReportBusy] = useState(false);\n  const [reportOpen, setReportOpen] = useState(false);\n  const [codePreview, setCodePreview] = useState<{title:string;document:string}|null>(null);
   const [showComposerMenu, setShowComposerMenu] = useState(false);
    const [skillsOpen, setSkillsOpen] = useState(false);
    const [installedSkills, setInstalledSkills] = useState<InstalledSkill[]>([]);
@@ -590,6 +590,21 @@ export default function HomePage() {
     } finally {
       setAuthSubmitting(false);
     }
+  }
+
+  async function submitBugReport(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (reportBusy || !reportText.trim()) return;
+    setReportBusy(true); setNotice("");
+    try {
+      const { data } = await supabase.auth.getSession();
+      const user = data.session?.user;
+      if (!user) throw new Error("Silakan login kembali untuk mengirim laporan.");
+      const { error } = await supabase.from("nexora_bug_reports").insert({ user_id: user.id, email: user.email || email, reporter_name: reportName.trim() || name, report_text: reportText.trim(), user_agent: typeof navigator !== "undefined" ? navigator.userAgent : null, app_version: "NEXORA-ONE 1.0" });
+      if (error) throw error;
+      setReportText(""); setReportOpen(false); setNotice("Laporan bug/crash berhasil dikirim. Terima kasih sudah membantu NEXORA.");
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Laporan gagal dikirim."); }
+    finally { setReportBusy(false); }
   }
 
   async function changeAccountPassword(event: FormEvent<HTMLFormElement>) {
@@ -1127,8 +1142,9 @@ export default function HomePage() {
                                }}
                              />
                 {chatMessages.length === 0 && <div className="chat-welcome"><div className="chat-mark">N</div><h2>{tr("Ruang kerja Anda dimulai di sini.", "Your workspace starts here.")}</h2><p>{tr("Pilih model AI dan mulai percakapan dengan NEXORA.", "Choose an AI model and start a conversation with NEXORA.")}</p></div>}
-                {chatMessages.map((item, i) => <div className={`local-message ${item.role === "assistant" ? "assistant-message" : "user-message"}`} key={i}><strong>{item.role === "assistant" ? "NEXORA AI" : "YOU"}</strong>{item.role === "assistant" ? <AssistantContent content={item.content} /> : typeof item.content === "string" ? <p>{item.content}</p> : item.content.map((part, index) => part.type === "text" ? <p key={index}>{part.text}</p> : part.type === "image_url" ? <img className="chat-attachment-image" key={index} src={part.image_url.url} alt="Lampiran chat" /> : part.type === "video_url" ? <video className="chat-attachment-video" key={index} src={part.video_url.url} controls playsInline /> : <a key={index} href={part.file.url} target="_blank" rel="noopener noreferrer">{part.file.name || "Lampiran"}</a>)}</div>)}
-                {showTokenLimitModal && <div className="token-limit-backdrop" role="presentation" onClick={() => setShowTokenLimitModal(false)}>
+                {chatMessages.map((item, i) => <div className={`local-message ${item.role === "assistant" ? "assistant-message" : "user-message"}`} key={i}><strong>{item.role === "assistant" ? "NEXORA AI" : "YOU"}</strong>{item.role === "assistant" ? <AssistantContent content={item.content} onPreview={(title, document) => setCodePreview({title, document})} /> : typeof item.content === "string" ? <p>{item.content}</p> : item.content.map((part, index) => part.type === "text" ? <p key={index}>{part.text}</p> : part.type === "image_url" ? <img className="chat-attachment-image" key={index} src={part.image_url.url} alt="Lampiran chat" /> : part.type === "video_url" ? <video className="chat-attachment-video" key={index} src={part.video_url.url} controls playsInline /> : <a key={index} href={part.file.url} target="_blank" rel="noopener noreferrer">{part.file.name || "Lampiran"}</a>)}</div>)}
+                {codePreview && <div className="token-limit-backdrop" role="presentation" onClick={() => setCodePreview(null)}><section className="code-preview-modal" role="dialog" aria-modal="true" aria-label={"Preview " + codePreview.title} onClick={event => event.stopPropagation()} style={{width:"min(1100px,96vw)",height:"min(820px,92vh)",display:"flex",flexDirection:"column",padding:16,background:"var(--surface, #fff)",borderRadius:18}}><div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,paddingBottom:12}}><strong>Preview · {codePreview.title}</strong><button type="button" onClick={() => setCodePreview(null)}>Tutup</button></div><iframe title="Preview HTML" sandbox="allow-scripts" srcDoc={codePreview.document} style={{width:"100%",flex:1,minHeight:0,border:"1px solid #d8dee8",borderRadius:10,background:"#fff"}}/></section></div>}
+        {showTokenLimitModal && <div className="token-limit-backdrop" role="presentation" onClick={() => setShowTokenLimitModal(false)}>
                   <section className="token-limit-modal" role="alertdialog" aria-modal="true" aria-labelledby="token-limit-title" onClick={event => event.stopPropagation()}>
                     <button type="button" className="token-limit-close" onClick={() => setShowTokenLimitModal(false)} aria-label="Tutup"><X size={19} /></button>
                     <div className="token-limit-visual"><div className="token-limit-ring"><Wallet size={31} /></div><span className="token-limit-pulse" /></div>
@@ -1242,6 +1258,8 @@ export default function HomePage() {
                   <button className="token-primary-button" type="submit" disabled={passwordBusy}>{passwordBusy ? "Menyimpan..." : "Perbarui Password"}</button>
                 </form>
                 {accountRole === "admin" && <button className="token-primary-button" onClick={() => { setSection("Admin"); loadAdminDashboard(); }}>Buka Admin Dashboard</button>}
+                <div className="profile-report-card" style={{width:"100%",maxWidth:520,marginTop:20,padding:18,border:"1px solid var(--border-color, #d8dee8)",borderRadius:16,textAlign:"left"}}><div><span className="eyebrow">BANTU KAMI MENINGKATKAN NEXORA</span><h3 style={{margin:"8px 0"}}>Laporkan Bug / Crash</h3><p style={{margin:"0 0 14px"}}>Laporkan error, aplikasi tertutup sendiri, atau fitur yang tidak berjalan.</p></div><button type="button" className="token-primary-button" onClick={() => { setReportName(name); setReportOpen(true); }}>Laporkan Bug / Crash</button></div>
+                {reportOpen && <div className="token-limit-backdrop" role="presentation" onClick={() => setReportOpen(false)}><section className="token-limit-modal" role="dialog" aria-modal="true" aria-labelledby="bug-report-title" onClick={event => event.stopPropagation()}><button type="button" className="token-modal-close" onClick={() => setReportOpen(false)}>Tutup</button><span className="eyebrow">DUKUNGAN NEXORA</span><h2 id="bug-report-title">Laporkan Bug / Crash</h2><form className="profile-password-form" onSubmit={submitBugReport}><label>Nama<input value={reportName} onChange={event => setReportName(event.target.value)} maxLength={100} required placeholder="Nama Anda"/></label><label>Jelaskan masalah yang ingin dilaporkan<textarea value={reportText} onChange={event => setReportText(event.target.value)} rows={6} maxLength={10000} required placeholder="Ceritakan apa yang terjadi, langkah sebelum error, dan fitur yang bermasalah."/></label><small>Email akun dan informasi user-agent akan ikut dikirim agar tim dapat membantu pemeriksaan.</small><button type="submit" className="token-primary-button" disabled={reportBusy}>{reportBusy ? "Mengirim laporan..." : "Kirim Laporan"}</button></form></section></div>}
                 <span className="profile-tag">NEXORA ACCOUNT</span>
               </div>
             </div>
