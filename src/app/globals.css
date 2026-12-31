@@ -3316,3 +3316,26 @@ input:focus-visible {
 @keyframes paymentPop{from{opacity:0;transform:scale(.55)}to{opacity:1;transform:scale(1)}}
 @keyframes paymentDraw{to{stroke-dashoffset:0}}
 @media(prefers-reduced-motion:reduce){.admin-user-modal-backdrop,.admin-user-modal,.payment-success-panel,.payment-success-check,.payment-success-check path{animation:none!important}}
+
+
+/* Explore catalog: AI models and professional skill categories */
+
+.nx-explore-section{margin:16px 25px 10px}
+.nx-explore-heading{display:grid;gap:4px;margin-bottom:10px}
+.nx-explore-heading strong{font-size:13px;color:#263b58}
+.nx-explore-heading span{font-size:10px;line-height:1.5;color:#8190a4}
+.nx-explore-models{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.nx-explore-model{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0;padding:12px;border:1px solid #e1e8f1;border-radius:12px;background:linear-gradient(145deg,#fff,#f7f9fc);transition:border-color .18s,transform .18s,box-shadow .18s}
+.nx-explore-model:hover{border-color:#b8c9df;transform:translateY(-1px);box-shadow:0 7px 18px rgba(40,64,96,.07)}
+.nx-explore-model>div{min-width:0}
+.nx-explore-model strong{display:block;font-size:12px;color:#273c59}
+.nx-explore-model small{display:block;margin-top:2px;font-size:10px;color:#6f83a0}
+.nx-explore-model p{margin:6px 0 0;font-size:10px;line-height:1.45;color:#78879b}
+.nx-explore-model>a{display:inline-flex;align-items:center;gap:4px;flex:0 0 auto;padding:7px 8px;border:1px solid #dce5f0;border-radius:8px;background:#f3f6fa;color:#3c5b82;font-size:10px;font-weight:650;text-decoration:none}
+.nx-explore-categories{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.nx-explore-categories button{display:grid;gap:5px;padding:11px 12px;border:1px solid #e1e8f1;border-radius:11px;background:#fff;text-align:left;cursor:pointer;transition:border-color .18s,background .18s,transform .18s}
+.nx-explore-categories button:hover{border-color:#b7c9e0;background:#f7faff;transform:translateY(-1px)}
+.nx-explore-categories strong{font-size:11px;color:#304866}
+.nx-explore-categories small{font-size:10px;line-height:1.45;color:#8491a3}
+.nx-skill-manager .nx-explore-section:first-of-type{margin-top:14px}
+@media(max-width:560px){.nx-explore-section{margin-left:18px;margin-right:18px}.nx-explore-models,.nx-explore-categories{grid-template-columns:1fr}.nx-explore-model{align-items:flex-start}.nx-explore-model>a{margin-top:2px}}
