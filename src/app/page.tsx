@@ -28,6 +28,28 @@ const tokenPackages = [
   { id: "p100000", price: 100000, tokens: 80000000 }
 ] as const;
 
+
+const NEXORA_UPLOAD_LIMIT = 100 * 1024 * 1024;
+const NEXORA_DB_NAME = "nexora-local-data";
+function localDataStore(action: "get" | "set", key: string, value?: unknown): Promise<any> {
+  return new Promise((resolve, reject) => {
+    if (typeof indexedDB === "undefined") return reject(new Error("Penyimpanan browser tidak tersedia."));
+    const request = indexedDB.open(NEXORA_DB_NAME, 1);
+    request.onupgradeneeded = () => { if (!request.result.objectStoreNames.contains("items")) request.result.createObjectStore("items"); };
+    request.onerror = () => reject(request.error || new Error("Database lokal gagal dibuka."));
+    request.onsuccess = () => {
+      const db = request.result;
+      const tx = db.transaction("items", action === "get" ? "readonly" : "readwrite");
+      const store = tx.objectStore("items");
+      const req = action === "get" ? store.get(key) : store.put(value, key);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error || new Error("Penyimpanan lokal gagal."));
+      tx.oncomplete = () => db.close();
+      tx.onerror = () => { db.close(); reject(tx.error || new Error("Transaksi penyimpanan gagal.")); };
+    };
+  });
+}
+
 const formatRupiah = (value: number) => new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 }).format(value);
 const formatTokens = (value: number) => new Intl.NumberFormat("id-ID").format(value);
 function cleanAssistantText(value: string) {
@@ -188,6 +210,9 @@ export default function HomePage() {
   const [libraryTab, setLibraryTab] = useState<"news" | "weather">("news");
   const [authSubmitting, setAuthSubmitting] = useState(false);
   const [profileImage, setProfileImage] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmNewPassword, setConfirmNewPassword] = useState("");
+  const [passwordBusy, setPasswordBusy] = useState(false);
   const [preferredLanguage, setPreferredLanguage] = useState("id");
   const [tokenBalance, setTokenBalance] = useState(0);
   const [premiumAccess, setPremiumAccess] = useState(false);
@@ -429,7 +454,7 @@ export default function HomePage() {
 
   useEffect(() => {
     try {
-      setProfileImage(localStorage.getItem("nexora-profile-image") || "");
+      const storedProfileImage = localStorage.getItem("nexora-profile-image") || "";\n      setProfileImage(storedProfileImage);\n      void localDataStore("get", "profile-image").then(value => { if (typeof value === "string" && value) setProfileImage(value); }).catch(() => {});
        const savedSkills = JSON.parse(localStorage.getItem("nexora-installed-skills") || "[]");
        if (Array.isArray(savedSkills)) setInstalledSkills(savedSkills.filter((skill: any) => skill && typeof skill.id === "string" && typeof skill.content === "string"));
       setPreferredLanguage(localStorage.getItem("nexora-language") || "id");
@@ -567,6 +592,21 @@ export default function HomePage() {
     }
   }
 
+  async function changeAccountPassword(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (passwordBusy) return;
+    if (newPassword.length < 8) { setNotice("Password baru minimal 8 karakter."); return; }
+    if (newPassword !== confirmNewPassword) { setNotice("Konfirmasi password belum cocok."); return; }
+    setPasswordBusy(true); setNotice("");
+    try {
+      const { error } = await supabase.auth.updateUser({ password: newPassword });
+      if (error) throw error;
+      setNewPassword(""); setConfirmNewPassword("");
+      setNotice("Password akun berhasil diperbarui.");
+    } catch (error) { setNotice(error instanceof Error ? error.message : "Password gagal diperbarui."); }
+    finally { setPasswordBusy(false); }
+  }
+
   async function logout() {
     const { error } = await supabase.auth.signOut();
 
@@ -585,7 +625,7 @@ export default function HomePage() {
     const files = Array.from(event.target.files || []);
     const accepted: ChatAttachment[] = [];
     for (const file of files) {
-      if (file.size > 10 * 1024 * 1024) { setNotice("File " + file.name + " melebihi batas maksimal 10 MB."); continue; }
+      if (file.size > NEXORA_UPLOAD_LIMIT) { setNotice("File " + file.name + " melebihi batas maksimal 100 MB."); continue; }
       const isImage = file.type.startsWith("image/");
       const isText = file.type.startsWith("text/") || /\\.(txt|md|csv|json)$/i.test(file.name);
       if (!isImage && !isText) { setNotice("Format " + file.name + " belum didukung. Gunakan gambar atau TXT, MD, CSV, JSON."); continue; }
@@ -1194,6 +1234,13 @@ export default function HomePage() {
                   Unggah / Ganti Foto Profil
                   <input type="file" accept="image/*" onChange={handleProfileImageChange} />
                 </label>
+                <div className="profile-account-details"><span className="eyebrow">EMAIL AKUN</span><strong>{email || "Email tidak tersedia"}</strong><small>Email login yang terhubung ke akun NEXORA Anda.</small></div>
+                <form className="profile-password-form" onSubmit={changeAccountPassword}>
+                  <div><span className="eyebrow">KEAMANAN AKUN</span><h3>Ganti Password</h3><p>Gunakan password baru minimal 8 karakter.</p></div>
+                  <label>Password baru<input type="password" autoComplete="new-password" value={newPassword} onChange={event => setNewPassword(event.target.value)} minLength={8} required placeholder="Masukkan password baru" /></label>
+                  <label>Konfirmasi password baru<input type="password" autoComplete="new-password" value={confirmNewPassword} onChange={event => setConfirmNewPassword(event.target.value)} minLength={8} required placeholder="Ulangi password baru" /></label>
+                  <button className="token-primary-button" type="submit" disabled={passwordBusy}>{passwordBusy ? "Menyimpan..." : "Perbarui Password"}</button>
+                </form>
                 {accountRole === "admin" && <button className="token-primary-button" onClick={() => { setSection("Admin"); loadAdminDashboard(); }}>Buka Admin Dashboard</button>}
                 <span className="profile-tag">NEXORA ACCOUNT</span>
               </div>
