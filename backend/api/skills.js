@@ -74,7 +74,7 @@ module.exports = async function handler(req, res) {
       if (!skillFile || typeof skillFile.contents !== "string") return json(res, 404, { error: "SKILL.md untuk skill ini belum tersedia di katalog." });
       const content = skillFile.contents;
       if (!content.trim() || content.length > 60000) return json(res, 400, { error: "Konten skill kosong atau melebihi 60.000 karakter." });
-      return json(res, 200, { skill: { id, name: slug, source: owner + "/" + repo, content, sourceUrl: "https://github.com/" + owner + "/" + repo + "/blob/" + branch + "/" + chosen.path } });
+      return json(res, 200, { skill: { id, name: slug, source: owner + "/" + repo, content, sourceUrl: "https://github.com/" + owner + "/" + repo } });
     }
     return json(res, 400, { error: "Aksi Skills tidak dikenal." });
   } catch (error) {
