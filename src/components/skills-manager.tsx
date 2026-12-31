@@ -156,7 +156,7 @@ export function SkillsManager({ open, installed, onInstall, onRemove, onClose }:
     setError("");
     try {
       if (!/\.(md|txt)$/i.test(file.name)) throw new Error("Gunakan file .md atau .txt. File executable tidak diizinkan.");
-      if (file.size > 60 * 1024) throw new Error("Ukuran file skill maksimal 60 KB.");
+      if (file.size > 100 * 1024 * 1024) throw new Error("Ukuran file skill maksimal 100 MB.");
       const content = await file.text();
       if (!content.trim()) throw new Error("File skill kosong.");
       const meta = metadata(content, file.name.replace(/\.(md|txt)$/i, ""));
