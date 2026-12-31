@@ -231,6 +231,12 @@ export default function HomePage() {
   const [usageLoading, setUsageLoading] = useState(false);
   const [reviewTokens, setReviewTokens] = useState<Record<string,string>>({});
   const [reviewNotes, setReviewNotes] = useState<Record<string,string>>({});
+  const [bugReports, setBugReports] = useState<any[]>([]);
+  const [bugReportsBusy, setBugReportsBusy] = useState(false);
+  const [bugReportFilter, setBugReportFilter] = useState("all");
+  const [selectedBugReport, setSelectedBugReport] = useState<any>(null);
+  const [bugAdminNote, setBugAdminNote] = useState("");
+  const [bugReportSaving, setBugReportSaving] = useState(false);
   const [showTokenLimitModal, setShowTokenLimitModal] = useState(false);
   const [selectedPackageId, setSelectedPackageId] = useState<string>("p25000");
   const [topupOrderId, setTopupOrderId] = useState("");
@@ -304,11 +310,34 @@ export default function HomePage() {
     finally { setProofBusy(false); event.target.value = ""; }
   }
 
+  async function loadBugReports() {
+    setBugReportsBusy(true);
+    try {
+      const { data, error } = await supabase.from("nexora_bug_reports").select("*").order("created_at", { ascending: false }).limit(200);
+      if (error) throw error;
+      setBugReports(data || []);
+    } catch (error) { setNotice(error instanceof Error ? "Laporan bug gagal dimuat: " + error.message : "Laporan bug gagal dimuat."); }
+    finally { setBugReportsBusy(false); }
+  }
+
   async function loadAdminDashboard() {
     setAdminBusy(true);
-    try { setAdminData(await walletRequest("admin")); }
+    try { setAdminData(await walletRequest("admin")); await loadBugReports(); }
     catch (error) { setNotice(error instanceof Error ? error.message : "Dashboard admin gagal dimuat."); }
     finally { setAdminBusy(false); }
+  }
+
+  async function updateBugReport() {
+    if (!selectedBugReport || bugReportSaving) return;
+    setBugReportSaving(true);
+    try {
+      const { data, error } = await supabase.from("nexora_bug_reports").update({ status: selectedBugReport.status, admin_note: bugAdminNote.trim() || null, updated_at: new Date().toISOString() }).eq("id", selectedBugReport.id).select("*").single();
+      if (error) throw error;
+      setBugReports(rows => rows.map(row => row.id === data.id ? data : row));
+      setSelectedBugReport(data);
+      setNotice("Status dan catatan laporan berhasil diperbarui.");
+    } catch (error) { setNotice(error instanceof Error ? "Gagal memperbarui laporan: " + error.message : "Gagal memperbarui laporan."); }
+    finally { setBugReportSaving(false); }
   }
 
   async function reviewTopup(orderId: string, status: "approved" | "rejected") {
@@ -1302,6 +1331,18 @@ export default function HomePage() {
           {section === "Admin" && accountRole === "admin" && (
             <div className="content-card token-page">
               <div className="page-heading"><div><span className="eyebrow">NEXORA CONTROL CENTER</span><h1>Admin Dashboard</h1><p>Verifikasi pembayaran dan pantau akun pengguna.</p></div><button className="token-back-button" onClick={loadAdminDashboard} disabled={adminBusy}>{adminBusy ? "Memuat..." : "Muat Ulang"}</button></div>
+              <section className="nx-bug-admin">
+                <div className="nx-bug-head"><div><span className="eyebrow">PUSAT DUKUNGAN</span><h2>Laporan Bug &amp; Crash</h2><p>Pantau kendala pengguna, periksa detail perangkat, dan kelola tindak lanjut laporan.</p></div><button type="button" className="token-back-button" onClick={loadBugReports} disabled={bugReportsBusy}>{bugReportsBusy ? "Memuat..." : "Segarkan laporan"}</button></div>
+                <div className="nx-bug-stats">{[{key:"all",label:"Semua laporan",count:bugReports.length},{key:"open",label:"Baru",count:bugReports.filter(r=>r.status==="open").length},{key:"reviewing",label:"Ditinjau",count:bugReports.filter(r=>r.status==="reviewing").length},{key:"resolved",label:"Selesai",count:bugReports.filter(r=>r.status==="resolved").length}].map(item=><button type="button" key={item.key} className={"nx-bug-stat"+(bugReportFilter===item.key?" active":"")} onClick={()=>setBugReportFilter(item.key)}><span>{item.label}</span><strong>{item.count}</strong></button>)}</div>
+                <div className="nx-bug-layout">
+                  <div className="nx-bug-list">
+                    {bugReportsBusy && <p className="nx-bug-empty">Memuat laporan...</p>}
+                    {!bugReportsBusy && bugReports.filter(r=>bugReportFilter==="all"||r.status===bugReportFilter).length===0 && <p className="nx-bug-empty">Belum ada laporan pada kategori ini.</p>}
+                    {bugReports.filter(r=>bugReportFilter==="all"||r.status===bugReportFilter).map(report=><button type="button" key={report.id} className={"nx-bug-item"+(selectedBugReport?.id===report.id?" selected":"")} onClick={()=>{setSelectedBugReport(report);setBugAdminNote(report.admin_note||"");}}><span className={"nx-bug-status "+report.status}>{report.status==="open"?"Baru":report.status==="reviewing"?"Ditinjau":report.status==="resolved"?"Selesai":"Ditutup"}</span><strong>{report.reporter_name||"Pengguna NEXORA"}</strong><span>{report.email||"Email tidak tersedia"}</span><p>{report.report_text}</p><small>{new Date(report.created_at).toLocaleString("id-ID")}</small></button>)}
+                  </div>
+                  {selectedBugReport ? <div className="nx-bug-detail"><div className="nx-bug-detail-head"><div><span className="eyebrow">DETAIL LAPORAN</span><h3>{selectedBugReport.reporter_name}</h3></div><button type="button" className="token-back-button" onClick={()=>setSelectedBugReport(null)}>Tutup</button></div><dl><dt>Email akun</dt><dd>{selectedBugReport.email||"-"}</dd><dt>Waktu laporan</dt><dd>{new Date(selectedBugReport.created_at).toLocaleString("id-ID")}</dd><dt>Versi aplikasi</dt><dd>{selectedBugReport.app_version||"-"}</dd><dt>User agent</dt><dd className="nx-bug-agent">{selectedBugReport.user_agent||"Tidak tersedia"}</dd></dl><div className="nx-bug-description"><strong>Deskripsi kendala</strong><p>{selectedBugReport.report_text}</p></div><label className="nx-bug-field">Status laporan<select value={selectedBugReport.status} onChange={event=>setSelectedBugReport((current:any)=>({...current,status:event.target.value}))}><option value="open">Baru</option><option value="reviewing">Sedang ditinjau</option><option value="resolved">Selesai</option><option value="closed">Ditutup</option></select></label><label className="nx-bug-field">Catatan internal admin<textarea rows={4} maxLength={5000} value={bugAdminNote} onChange={event=>setBugAdminNote(event.target.value)} placeholder="Tulis hasil pemeriksaan atau tindak lanjut..."/></label><button type="button" className="token-primary-button" disabled={bugReportSaving} onClick={updateBugReport}>{bugReportSaving?"Menyimpan...":"Simpan perubahan"}</button></div> : <div className="nx-bug-placeholder"><strong>Pilih laporan untuk melihat detail</strong><p>Informasi perangkat dan catatan tindak lanjut akan ditampilkan di sini.</p></div>}
+                </div>
+              </section>
               <h2>Verifikasi Pembayaran</h2>
               {adminData.orders.filter((o:any)=>o.status==="under_review").length===0 && <p className="token-info-note">Belum ada bukti pembayaran yang menunggu verifikasi.</p>}
               {adminData.orders.filter((o:any)=>o.status==="under_review").map((order:any)=><div className="token-info-note" key={order.id}><strong>{order.order_code} · {formatRupiah(Number(order.amount_idr))}</strong><p>Pengguna: {adminData.users.find((u:any)=>u.id===order.user_id)?.email || order.user_id}</p>{adminData.proofUrls[order.id] && <p><a href={adminData.proofUrls[order.id]} target="_blank" rel="noreferrer">Lihat bukti pembayaran</a></p>}<label>Token yang diberikan (kosong = token paket)<input type="number" min="1" value={reviewTokens[order.id]||""} onChange={e=>setReviewTokens(v=>({...v,[order.id]:e.target.value}))} /></label><label>Catatan admin<input value={reviewNotes[order.id]||""} onChange={e=>setReviewNotes(v=>({...v,[order.id]:e.target.value}))} /></label><div className="admin-review-actions"><button className="token-primary-button" onClick={()=>reviewTopup(order.id,"approved")}>Verifikasi &amp; Tambah Token</button><button className="token-back-button" onClick={()=>reviewTopup(order.id,"rejected")}>Tolak</button></div></div>)}
