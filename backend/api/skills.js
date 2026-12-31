@@ -54,21 +54,32 @@ module.exports = async function handler(req, res) {
       const query = String(req.query.q || "").trim();
       if (query.length < 2) return json(res, 200, { skills: [] });
       if (query.length > 100) return json(res, 400, { error: "Kata pencarian terlalu panjang." });
-      const upstream = await fetch("https://skills.sh/api/v1/skills/search?q=" + encodeURIComponent(query) + "&limit=20", {
+      // skills.sh's documented /api/v1 endpoints require a Vercel OIDC/API token.
+      // Use the same public search/download endpoints consumed by the official Skills CLI.
+      const upstream = await fetch("https://skills.sh/api/search?q=" + encodeURIComponent(query), {
         headers: { Accept: "application/json", "User-Agent": "NEXORA-AI-Skills/1.0" },
         signal: AbortSignal.timeout(18000)
       });
-      if (!upstream.ok) return json(res, 502, { error: "Katalog Skills.sh tidak dapat dijangkau." });
+      if (!upstream.ok) {
+        console.error("Skills.sh search failed:", upstream.status);
+        return json(res, 502, { error: "Katalog Skills.sh sedang tidak tersedia (HTTP " + upstream.status + ")." });
+      }
       const payload = await upstream.json();
-      const items = Array.isArray(payload.data) ? payload.data : [];
-      return json(res, 200, { skills: items.slice(0, 20).map(item => ({
-        id: String(item.id || item.skillId || ""),
-        name: String(item.name || item.skillId || "Skill"),
-        source: String(item.source || ""),
-        installs: Number(item.installs || 0),
-        url: typeof item.url === "string" ? item.url : "",
-        installUrl: typeof item.installUrl === "string" ? item.installUrl : ""
-      })).filter(item => /^[a-z0-9_.-]+\/[a-z0-9_.-]+\/[a-z0-9_.-]+$/i.test(item.id)) });
+      const items = Array.isArray(payload.skills) ? payload.skills : Array.isArray(payload.data) ? payload.data : [];
+      const skills = items.slice(0, 20).map(item => {
+        const source = String(item.source || item.repository || "");
+        const skillSlug = String(item.slug || item.skillId || item.name || "");
+        const id = String(item.id || (source && skillSlug ? source + "/" + skillSlug : ""));
+        return {
+          id,
+          name: String(item.name || skillSlug || "Skill"),
+          source,
+          installs: Number(item.installs || 0),
+          url: typeof item.url === "string" ? item.url : (id ? "https://skills.sh/" + id : ""),
+          installUrl: typeof item.installUrl === "string" ? item.installUrl : (source ? "https://github.com/" + source : "")
+        };
+      }).filter(item => /^[a-z0-9_.-]+\/[a-z0-9_.-]+\/[a-z0-9_.-]+$/i.test(item.id));
+      return json(res, 200, { skills });
     }
 
     if (action === "install") {
@@ -76,12 +87,16 @@ module.exports = async function handler(req, res) {
       const match = id.match(/^([a-z0-9_.-]+)\/([a-z0-9_.-]+)\/([a-z0-9_.-]+)$/i);
       if (!match) return json(res, 400, { error: "ID skill tidak valid." });
       const [, owner, repo, slug] = match;
-      const detailUrl = "https://skills.sh/api/v1/skills/" + [owner, repo, slug].map(encodeURIComponent).join("/");
+      // Public download endpoint is used by the Skills CLI; v1 detail requires OIDC.
+      const detailUrl = "https://skills.sh/api/download/" + [owner, repo, slug].map(encodeURIComponent).join("/");
       const detailResponse = await fetch(detailUrl, {
         headers: { Accept: "application/json", "User-Agent": "NEXORA-AI-Skills/1.0" },
         signal: AbortSignal.timeout(20000)
       });
-      if (!detailResponse.ok) return json(res, 404, { error: "Detail skill tidak ditemukan di Skills.sh." });
+      if (!detailResponse.ok) {
+        console.error("Skills.sh download failed:", detailResponse.status);
+        return json(res, 404, { error: "Detail skill tidak ditemukan atau sementara tidak tersedia." });
+      }
       const detail = await detailResponse.json();
       const skillFiles = Array.isArray(detail.files) ? detail.files : Array.isArray(detail.data?.files) ? detail.data.files : [];
       const skillFile = skillFiles.find(file => String(file.path || "").toLowerCase() === "skill.md" || String(file.path || "").toLowerCase().endsWith("/skill.md"));
