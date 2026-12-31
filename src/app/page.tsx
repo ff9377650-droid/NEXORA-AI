@@ -454,7 +454,9 @@ export default function HomePage() {
 
   useEffect(() => {
     try {
-      const storedProfileImage = localStorage.getItem("nexora-profile-image") || "";\n      setProfileImage(storedProfileImage);\n      void localDataStore("get", "profile-image").then(value => { if (typeof value === "string" && value) setProfileImage(value); }).catch(() => {});
+      const storedProfileImage = localStorage.getItem("nexora-profile-image") || "";
+      setProfileImage(storedProfileImage);
+      void localDataStore("get", "profile-image").then(value => { if (value instanceof Blob) setProfileImage(URL.createObjectURL(value)); }).catch(() => {});
        const savedSkills = JSON.parse(localStorage.getItem("nexora-installed-skills") || "[]");
        if (Array.isArray(savedSkills)) setInstalledSkills(savedSkills.filter((skill: any) => skill && typeof skill.id === "string" && typeof skill.content === "string"));
       setPreferredLanguage(localStorage.getItem("nexora-language") || "id");
@@ -1343,7 +1345,7 @@ export default function HomePage() {
           return <button key={item.name} className={section === item.name ? "dock-active" : ""} onClick={() => setSection(item.name as Section)}><Icon size={20} /><span>{item.name === "Riwayat Chat" ? "History" : item.name === "AI Workspace" ? "Workspace" : item.name}</span></button>;
         })}
       </nav>
-      <SkillsManager open={skillsOpen} installed={installedSkills} onClose={() => setSkillsOpen(false)} onInstall={skill => setInstalledSkills(current => { const next = [...current.filter(item => item.id !== skill.id), skill]; void localDataStore("set", "installed-skills", next).catch(() => setNotice("Penyimpanan browser tidak cukup untuk menyimpan Skills.")); return next; })} onRemove={id => setInstalledSkills(current => { const next = current.filter(item => item.id !== id); try { localStorage.setItem("nexora-installed-skills", JSON.stringify(next)); } catch {} return next; })} />
+      <SkillsManager open={skillsOpen} installed={installedSkills} onClose={() => setSkillsOpen(false)} onInstall={skill => setInstalledSkills(current => { const next = [...current.filter(item => item.id !== skill.id), skill]; void localDataStore("set", "installed-skills", next).catch(() => setNotice("Penyimpanan browser tidak cukup untuk menyimpan Skills.")); return next; })} onRemove={id => setInstalledSkills(current => { const next = current.filter(item => item.id !== id); void localDataStore("set", "installed-skills", next).catch(() => setNotice("Penyimpanan browser tidak cukup untuk memperbarui Skills.")); return next; })} />
     </main>
   );
 }
