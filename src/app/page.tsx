@@ -154,8 +154,8 @@ function UsageAnalytics({ rows, loading }: { rows: UsageLedgerRow[]; loading: bo
  <div className="usage-models"><h3>Model yang digunakan</h3>{models.length?models.map(([model,count])=><div className="usage-model-row" key={model}><span title={model}>{model}</span><strong>{count} request</strong></div>):<p className="usage-empty">Belum ada penggunaan AI tercatat dalam 7 hari terakhir.</p>}</div></>}</section>;
 }
 
-function AssistantContent({ content }: { content: string | ChatContentPart[] }) {
-  if (typeof content === "string") return <div className="assistant-rich-content">{renderRichText(content)}</div>;
+function AssistantContent({ content, onPreview }: { content: string | ChatContentPart[]; onPreview: (title: string, document: string) => void }) {
+  if (typeof content === "string") return <div className="assistant-rich-content">{renderRichText(content, onPreview)}</div>;
   return <div className="assistant-rich-content">{content.map((part, index) => {
     if (part.type === "text") return <div key={index}>{renderRichText(part.text, onPreview)}</div>;
     if (part.type === "image_url") return <img className="assistant-output-image" key={index} src={part.image_url.url} alt="Gambar dari AI" loading="lazy" />;
