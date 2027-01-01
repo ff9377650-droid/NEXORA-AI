@@ -267,12 +267,17 @@ export function NoxaMusicPanel() {
   useEffect(() => {
     if (!selectedYoutube || !youtubeFrameRef.current) return;
     let cancelled = false;
-    let pollId: number | undefined;
+    let started = false;
+    let waitId: number | undefined;
+    let timeoutId: number | undefined;
+    let playerInstance: any = null;
     const startPlayer = () => {
-      if (cancelled || !youtubeFrameRef.current || !(window as any).YT?.Player) return;
+      if (cancelled || started || !youtubeFrameRef.current || !(window as any).YT?.Player) return;
+      started = true;
+      if (waitId) window.clearInterval(waitId);
+      if (timeoutId) window.clearTimeout(timeoutId);
       try {
-        try { youtubePlayerRef.current?.destroy?.(); } catch { /* Ignore stale iframe teardown during track changes. */ }
-        youtubePlayerRef.current = new (window as any).YT.Player(youtubeFrameRef.current, {
+        const instance = new (window as any).YT.Player(youtubeFrameRef.current, {
           videoId: selectedYoutube.videoId,
           playerVars: {
             autoplay: 1,
@@ -284,14 +289,13 @@ export function NoxaMusicPanel() {
           },
           events: {
             onReady: (event: any) => {
-              if (cancelled) return;
+              if (cancelled || youtubePlayerRef.current !== instance) return;
               setTrackDuration(event.target.getDuration?.() || 0);
               setPlayhead(event.target.getCurrentTime?.() || 0);
-              // Playback is requested from the user's selection action.
               event.target.playVideo?.();
             },
             onError: (event: any) => {
-              if (cancelled) return;
+              if (cancelled || youtubePlayerRef.current !== instance) return;
               setYoutubePlaying(false);
               const messages: Record<number,string> = {
                 2: "ID video YouTube tidak valid.",
@@ -303,12 +307,14 @@ export function NoxaMusicPanel() {
               setYoutubeError(messages[event.data] || "YouTube gagal memuat video. Coba buka video melalui YouTube.");
             },
             onStateChange: (event: any) => {
-              if (cancelled) return;
+              if (cancelled || youtubePlayerRef.current !== instance) return;
               setYoutubePlaying(event.data === 1);
               if (event.data === 0) { setYoutubePlaying(false); setPlayhead(0); }
             }
           }
         });
+        playerInstance = instance;
+        youtubePlayerRef.current = instance;
       } catch {
         if (!cancelled) setYoutubeError("Pemutar YouTube gagal dimulai. Muat ulang halaman dan coba lagi.");
       }
@@ -326,16 +332,20 @@ export function NoxaMusicPanel() {
       }
       const previous = w.onYouTubeIframeAPIReady;
       w.onYouTubeIframeAPIReady = () => { previous?.(); startPlayer(); };
-      const wait = window.setInterval(() => {
-        if (w.YT?.Player) { window.clearInterval(wait); startPlayer(); }
+      waitId = window.setInterval(() => {
+        if (w.YT?.Player) startPlayer();
       }, 150);
-      window.setTimeout(() => window.clearInterval(wait), 15000);
+      timeoutId = window.setTimeout(() => {
+        if (waitId) window.clearInterval(waitId);
+        if (!started && !cancelled) setYoutubeError("YouTube terlalu lama memuat pemutar. Coba pilih video lagi.");
+      }, 15000);
     }
     return () => {
       cancelled = true;
-      if (pollId) window.clearInterval(pollId);
-      try { youtubePlayerRef.current?.destroy?.(); } catch { /* Ignore stale iframe teardown during track changes. */ }
-      youtubePlayerRef.current = null;
+      if (waitId) window.clearInterval(waitId);
+      if (timeoutId) window.clearTimeout(timeoutId);
+      try { playerInstance?.destroy?.(); } catch { /* Ignore teardown errors from the previous player. */ }
+      if (youtubePlayerRef.current === playerInstance) youtubePlayerRef.current = null;
     };
   }, [selectedYoutube?.videoId]);
   useEffect(() => {
