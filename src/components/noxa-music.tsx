@@ -4,6 +4,7 @@ import { startAmbient } from "@/lib/noxa-ambient";
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import { saveAudioTrack, getAudioTracks, deleteAudioTrack } from "@/lib/noxa-storage";
 import { useEffect, useRef, useState } from "react";
+import { NoxaMusicStudio } from "@/components/noxa-music-studio";
 import type { PluginListenerHandle } from "@capacitor/core";
 import {
   AudioLines, Music2, Play, Pause, SkipBack, SkipForward,
@@ -747,9 +748,6 @@ export function NoxaMusicPanel() {
             <span className="noxa-track-name"><strong>{playlist.name}</strong><small>{playlist.tracks?.total ?? 0} lagu · Playlist Spotify</small></span>
             <button type="button" className="noxa-outline-button" onClick={() => window.open("https://open.spotify.com/playlist/" + encodeURIComponent(playlist.id), "_blank", "noopener,noreferrer")}>Buka</button>
           </div>)}</div>}
-          <div className="noxa-section-heading"><div><h2>Studio tools</h2><p>Fitur tambahan Noxa Music.</p></div></div>
-          <label className="noxa-field-label">Lyrics & Chords</label><textarea value={lyrics} onChange={event => setLyrics(event.target.value)} placeholder="Catatan lirik yang kamu miliki atau berhak gunakan..."/>
-          <label className="noxa-field-label">Chords</label><textarea value={chords} onChange={event => setChords(event.target.value)} placeholder="Contoh: C - G - Am - F"/>
           <div className="noxa-section-heading"><div><h2>Ambient Studio</h2><p>Soundscape untuk fokus dan relaksasi.</p></div></div>
           <div className="noxa-ambient-grid">{["Rain","Ocean","Forest","Night","Wind","Fireplace"].map(name => <button type="button" className={`noxa-ambient-item ${activeAmbient===name?"active":""}`} key={name} onClick={() => toggleAmbient(name)}><Waves size={22}/><strong>{name}</strong><small>{activeAmbient===name?"Playing · Tap to stop":"Tap to play"}</small>{activeAmbient===name?<Pause size={18}/>:<Play size={18}/>}</button>)}</div>
         </div>
@@ -779,6 +777,20 @@ export function NoxaMusicPanel() {
           </div>
         </div>
       )}
+
+      <NoxaMusicStudio
+        visible={tab === "profile"}
+        activeTrackId={active?.id || ""}
+        activeTrackTitle={active?.title || ""}
+        activeArtist={active?.artist || ""}
+        playing={playing || youtubePlaying}
+        onPause={() => {
+          audioRef.current?.pause();
+          if (Capacitor.isNativePlatform()) void NoxaPlayback.pause();
+          if (youtubePlaying) stopYouTubePlayback();
+          setPlaying(false);
+        }}
+      />
     </section>
   );
 }
