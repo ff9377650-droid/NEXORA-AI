@@ -144,52 +144,123 @@ export function NoxaMusicPanel() {
   const playerIsYoutube = Boolean(selectedYoutube);
   useEffect(() => {
     let cancelled = false;
+    const controller = new AbortController();
     setSyncedLyricLines([]);
     setPlayerLyrics("");
-    setLyricsStatus(lyricTrack ? "Mencari lirik tersinkronisasi…" : "Pilih lagu untuk menampilkan lirik");
-    if (!lyricTrack) return;
-    const title = lyricTrack.title.trim();
-    const artist = lyricTrack.artist && !["Musik perangkat", "Sumber audio eksternal"].includes(lyricTrack.artist) ? lyricTrack.artist.trim() : "";
-    if (!title) { setLyricsStatus("Judul lagu tidak tersedia"); return; }
+    setLyricsStatus(lyricTrack ? "Mencari lirik dari beberapa sumber…" : "Pilih lagu untuk menampilkan lirik");
+    if (!lyricTrack) return () => controller.abort();
+
+    const cleanTitle = (value: string) => value
+      .replace(/\s*[-|–—]\s*(official|music video|lyrics?|audio|visualizer|4k|hd).*$/i, "")
+      .replace(/\s*\((official|music video|lyrics?|audio|visualizer|4k|hd)[^)]*\)/ig, "")
+      .replace(/\s*\[(official|music video|lyrics?|audio|visualizer|4k|hd)[^\]]*\]/ig, "")
+      .replace(/\s+/g, " ").trim();
+    const normalize = (value: string) => value.toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+    const title = cleanTitle(lyricTrack.title.trim());
+    const rawArtist = lyricTrack.artist && !["Musik perangkat", "Sumber audio eksternal"].includes(lyricTrack.artist)
+      ? lyricTrack.artist.trim() : "";
+    const titleArtist = lyricTrack.title.match(/^\s*(.+?)\s*[-|–—]\s*(.+)$/)?.[1]?.trim() || "";
+    const artists = Array.from(new Set([titleArtist, rawArtist].filter(Boolean)));
+    const artist = titleArtist || rawArtist;
+
+    const parseLrc = (value: unknown) => {
+      if (typeof value !== "string" || !value.trim()) return [];
+      const parsed: {time:number;text:string}[] = [];
+      const pattern = /\[(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?\]([^\r\n]*)/g;
+      for (const line of value.split(/\r?\n/)) {
+        let token: RegExpExecArray | null;
+        while ((token = pattern.exec(line)) !== null) {
+          const fraction = token[3] ? Number("0." + token[3]) : 0;
+          const text = token[4].replace(/<\d{1,2}:\d{2}(?:\.\d{1,3})?>/g, "").trim();
+          if (text) parsed.push({ time: Number(token[1]) * 60 + Number(token[2]) + fraction, text });
+        }
+        pattern.lastIndex = 0;
+      }
+      return parsed.sort((a,b) => a.time-b.time);
+    };
+
     const lookup = async () => {
-      try {
-        const params = new URLSearchParams({ q: [title, artist].filter(Boolean).join(" ") });
-        const response = await fetch("https://lrclib.net/api/search?" + params.toString(), { headers: { Accept: "application/json" } });
-        if (!response.ok) throw new Error("Layanan lirik tidak tersedia");
-        const results = await response.json();
-        if (cancelled) return;
-        const normalize = (value: string) => value.toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
-        const list = Array.isArray(results) ? results : [];
-        const match = list.find((item: any) => normalize(item.trackName || item.name || "") === normalize(title) && (!artist || normalize(item.artistName || "") === normalize(artist)) && typeof item.syncedLyrics === "string" && item.syncedLyrics.trim())
-          || list.find((item: any) => normalize(item.trackName || item.name || "") === normalize(title) && typeof item.syncedLyrics === "string" && item.syncedLyrics.trim());
-        if (!match) {
-          const plain = list.find((item: any) => normalize(item.trackName || item.name || "") === normalize(title) && item.plainLyrics);
-          if (plain) { setPlayerLyrics(plain.plainLyrics); setLyricsStatus("Lirik ditemukan, tetapi belum memiliki timestamp untuk animasi sinkron."); }
-          else setLyricsStatus("Lirik tersinkronisasi belum tersedia untuk lagu ini.");
-          return;
-        }
-        const parsed: {time:number;text:string}[] = [];
-        const pattern = /\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]([^\r\n]*)/g;
-        for (const line of String(match.syncedLyrics).split(/\r?\n/)) {
-          let token: RegExpExecArray | null;
-          while ((token = pattern.exec(line)) !== null) {
-            const fraction = token[3] ? Number("0." + token[3]) : 0;
-            parsed.push({ time: Number(token[1]) * 60 + Number(token[2]) + fraction, text: token[4].trim() });
+      let plainFallback = "";
+      const sources = [
+        { name: "LRCLIB", base: "https://lrclib.net/api/search" },
+        { name: "Karalyr", base: "https://karalyr.com/api/search" }
+      ];
+      for (const source of sources) {
+        const queries = Array.from(new Set([
+          [title, artist].filter(Boolean).join(" "),
+          title
+        ].filter(Boolean)));
+        for (const q of queries) {
+          try {
+            const response = await fetch(source.base + "?" + new URLSearchParams({ q }), {
+              headers: { Accept: "application/json" }, signal: controller.signal
+            });
+            if (!response.ok) continue;
+            const data = await response.json();
+            const list = Array.isArray(data) ? data : (Array.isArray(data?.results) ? data.results : []);
+            const exact = list.filter((item: any) => {
+              const itemTitle = normalize(item.trackName || item.name || item.title || "");
+              const itemArtist = normalize(item.artistName || item.artist || "");
+              return itemTitle === normalize(title) &&
+                (!artist || !itemArtist || itemArtist === normalize(artist) || artists.some(name => itemArtist === normalize(name)));
+            });
+            const synced = exact.find((item: any) => typeof item.syncedLyrics === "string" && item.syncedLyrics.trim())
+              || list.find((item: any) => normalize(item.trackName || item.name || item.title || "") === normalize(title) && typeof item.syncedLyrics === "string" && item.syncedLyrics.trim());
+            if (synced) {
+              const parsed = parseLrc(synced.syncedLyrics);
+              if (parsed.length) {
+                if (!cancelled) {
+                  setSyncedLyricLines(parsed);
+                  setPlayerLyrics(parsed.map(line => line.text).join("\n"));
+                  setLyricsStatus("Lirik tersinkronisasi ditemukan · " + source.name);
+                }
+                return;
+              }
+            }
+            const plain = exact.find((item: any) => typeof item.plainLyrics === "string" && item.plainLyrics.trim());
+            if (!plainFallback && plain) plainFallback = plain.plainLyrics;
+          } catch (error) {
+            if (controller.signal.aborted) return;
           }
-          pattern.lastIndex = 0;
         }
-        parsed.sort((a,b) => a.time-b.time);
-        if (!cancelled) {
-          setSyncedLyricLines(parsed);
-          setPlayerLyrics(parsed.map(line => line.text).filter(Boolean).join("\n"));
-          setLyricsStatus(parsed.length ? "Lirik sinkron ditemukan" : "Format timestamp lirik tidak dikenali");
+      }
+
+      // Karalyr also supports an exact metadata lookup; it can return enhanced/word-timed LRC.
+      if (artist) {
+        try {
+          const params = new URLSearchParams({ artist_name: artist, track_name: title });
+          const response = await fetch("https://karalyr.com/api/get?" + params.toString(), {
+            headers: { Accept: "application/json" }, signal: controller.signal
+          });
+          if (response.ok) {
+            const item = await response.json();
+            const parsed = parseLrc(item.syncedLyrics);
+            if (parsed.length) {
+              if (!cancelled) {
+                setSyncedLyricLines(parsed);
+                setPlayerLyrics(parsed.map(line => line.text).join("\n"));
+                setLyricsStatus("Lirik tersinkronisasi ditemukan · Karalyr");
+              }
+              return;
+            }
+            if (!plainFallback && typeof item.plainLyrics === "string") plainFallback = item.plainLyrics;
+          }
+        } catch (error) {
+          if (controller.signal.aborted) return;
         }
-      } catch {
-        if (!cancelled) setLyricsStatus("Tidak dapat mengambil lirik. Periksa koneksi internet.");
+      }
+
+      if (!cancelled) {
+        if (plainFallback) {
+          setPlayerLyrics(plainFallback);
+          setLyricsStatus("Lirik ditemukan, tetapi timestamp sinkron belum tersedia.");
+        } else {
+          setLyricsStatus("Lirik belum ditemukan di sumber yang tersedia. Coba lagi nanti.");
+        }
       }
     };
     void lookup();
-    return () => { cancelled = true; };
+    return () => { cancelled = true; controller.abort(); };
   }, [selectedYoutube?.videoId, selectedYoutube?.title, selectedYoutube?.artist, active?.id, active?.title, active?.artist]);
   const activeLyricIndex = syncedLyricLines.reduce((index, line, i) => line.time <= playhead ? i : index, -1);
   useEffect(() => {
