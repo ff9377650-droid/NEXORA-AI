@@ -56,7 +56,9 @@ module.exports=async function handler(req,res){
     if(req.method==="POST"&&action==="create-order"){
       const p=PACKAGES[String(req.body?.packageId||"")];if(!p)return fail(res,400,"Paket token tidak valid.");
       const code="NX-"+Date.now().toString(36).toUpperCase()+"-"+Math.random().toString(36).slice(2,7).toUpperCase();
-      const rows=await db("nexora_topup_orders",{method:"POST",headers:{Prefer:"return=representation"},body:JSON.stringify([{order_code:code,user_id:user.id,package_id:String(req.body.packageId),amount_idr:p.amount,package_tokens:p.tokens,expires_at:new Date(Date.now()+3600000).toISOString()}])});
+      const serviceFee=Math.round(p.amount*0.12);
+      const totalAmount=p.amount+serviceFee;
+      const rows=await db("nexora_topup_orders",{method:"POST",headers:{Prefer:"return=representation"},body:JSON.stringify([{order_code:code,user_id:user.id,package_id:String(req.body.packageId),package_price_idr:p.amount,service_fee_idr:serviceFee,amount_idr:totalAmount,package_tokens:p.tokens,expires_at:new Date(Date.now()+3600000).toISOString()}])});
       return res.status(201).json({success:true,order:rows[0]});
     }
     if(req.method==="POST"&&action==="submit-proof"){
@@ -74,7 +76,7 @@ module.exports=async function handler(req,res){
     if(req.method==="GET"&&action==="wallet"){
       const [wallets,orders]=await Promise.all([
         db("nexora_wallets?select=token_balance&user_id=eq."+encodeURIComponent(user.id)+"&limit=1"),
-        db("nexora_topup_orders?select=id,order_code,amount_idr,package_tokens,credited_tokens,status,created_at,expires_at,submitted_at,reviewed_at,admin_note&user_id=eq."+encodeURIComponent(user.id)+"&order=created_at.desc&limit=30")
+        db("nexora_topup_orders?select=id,order_code,amount_idr,package_price_idr,service_fee_idr,package_tokens,credited_tokens,status,created_at,expires_at,submitted_at,reviewed_at,admin_note&user_id=eq."+encodeURIComponent(user.id)+"&order=created_at.desc&limit=30")
       ]);
       const premiumRows=await db("nexora_topup_orders?select=id&user_id=eq."+encodeURIComponent(user.id)+"&status=eq.approved&amount_idr=gte.25000&limit=1");
       const premiumAccess=Array.isArray(premiumRows)&&premiumRows.length>0;
