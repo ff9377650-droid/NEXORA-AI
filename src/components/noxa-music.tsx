@@ -543,10 +543,9 @@ export function NoxaMusicPanel() {
   function sendYouTubeCommand(func: "playVideo" | "pauseVideo" | "stopVideo") {
     const player = youtubePlayerRef.current;
     if (player?.[func]) { player[func](); return; }
-    youtubeFrameRef.current?.contentWindow?.postMessage(
-      JSON.stringify({ event: "command", func, args: [] }),
-      "https://www.youtube.com"
-    );
+    // The YouTube IFrame API owns the iframe inside this container.
+    // Avoid postMessage fallback here because the ref is a DIV, not an iframe.
+    if (func === "playVideo") setYoutubeError("Pemutar YouTube belum siap. Tunggu sebentar lalu tekan Play lagi.");
   }
 
   // Open YouTube through its official app/site. Background playback and ad
