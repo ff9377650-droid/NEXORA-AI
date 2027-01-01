@@ -83,6 +83,7 @@ export function NoxaMusicPanel() {
   const audioRef = useRef<HTMLAudioElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const youtubeFrameRef = useRef<HTMLIFrameElement>(null);
+  const youtubePlayerRef = useRef<any>(null);
 
   const [tracks, setTracks] = useState<Track[]>([]);
   const [current, setCurrent] = useState(0);
@@ -136,14 +137,19 @@ export function NoxaMusicPanel() {
   }, []);
 
   const active = tracks[current];
+  const lyricTrack = selectedYoutube ? { title: selectedYoutube.title, artist: selectedYoutube.artist } : active;
+  const playerTitle = selectedYoutube?.title || active?.title || "";
+  const playerArtist = selectedYoutube?.artist || active?.artist || "";
+  const playerImage = selectedYoutube?.image || active?.image || "";
+  const playerIsYoutube = Boolean(selectedYoutube);
   useEffect(() => {
     let cancelled = false;
     setSyncedLyricLines([]);
     setPlayerLyrics("");
-    setLyricsStatus(active ? "Mencari lirik tersinkronisasi…" : "Pilih lagu untuk menampilkan lirik");
-    if (!active) return;
-    const title = active.title.trim();
-    const artist = active.artist && !["Musik perangkat", "Sumber audio eksternal"].includes(active.artist) ? active.artist.trim() : "";
+    setLyricsStatus(lyricTrack ? "Mencari lirik tersinkronisasi…" : "Pilih lagu untuk menampilkan lirik");
+    if (!lyricTrack) return;
+    const title = lyricTrack.title.trim();
+    const artist = lyricTrack.artist && !["Musik perangkat", "Sumber audio eksternal"].includes(lyricTrack.artist) ? lyricTrack.artist.trim() : "";
     if (!title) { setLyricsStatus("Judul lagu tidak tersedia"); return; }
     const lookup = async () => {
       try {
@@ -184,8 +190,62 @@ export function NoxaMusicPanel() {
     };
     void lookup();
     return () => { cancelled = true; };
-  }, [active?.id, active?.title, active?.artist]);
+  }, [selectedYoutube?.videoId, selectedYoutube?.title, selectedYoutube?.artist, active?.id, active?.title, active?.artist]);
   const activeLyricIndex = syncedLyricLines.reduce((index, line, i) => line.time <= playhead ? i : index, -1);
+  useEffect(() => {
+    if (!selectedYoutube || !youtubeFrameRef.current) return;
+    let cancelled = false;
+    const startPlayer = () => {
+      if (cancelled || !youtubeFrameRef.current || !(window as any).YT?.Player) return;
+      try {
+        youtubePlayerRef.current?.destroy?.();
+        youtubePlayerRef.current = new (window as any).YT.Player(youtubeFrameRef.current, {
+          events: {
+            onReady: (event: any) => {
+              if (cancelled) return;
+              setTrackDuration(event.target.getDuration?.() || 0);
+              setPlayhead(event.target.getCurrentTime?.() || 0);
+            },
+            onStateChange: (event: any) => {
+              if (cancelled) return;
+              setYoutubePlaying(event.data === 1);
+              if (event.data === 0) { setYoutubePlaying(false); setPlayhead(0); }
+            }
+          }
+        });
+      } catch { /* Embedded player can be blocked by browser policy. */ }
+    };
+    const w = window as any;
+    if (w.YT?.Player) startPlayer();
+    else {
+      const existing = document.querySelector('script[data-noxa-youtube-api="true"]');
+      if (!existing) {
+        const script = document.createElement("script");
+        script.src = "https://www.youtube.com/iframe_api";
+        script.async = true;
+        script.dataset.noxaYoutubeApi = "true";
+        document.head.appendChild(script);
+      }
+      const previous = w.onYouTubeIframeAPIReady;
+      w.onYouTubeIframeAPIReady = () => { previous?.(); startPlayer(); };
+      const wait = window.setInterval(() => { if (w.YT?.Player) { window.clearInterval(wait); startPlayer(); } }, 150);
+      window.setTimeout(() => window.clearInterval(wait), 15000);
+    }
+    return () => { cancelled = true; youtubePlayerRef.current?.destroy?.(); youtubePlayerRef.current = null; };
+  }, [selectedYoutube?.videoId]);
+  useEffect(() => {
+    if (!selectedYoutube || !youtubePlaying) return;
+    const timer = window.setInterval(() => {
+      const player = youtubePlayerRef.current;
+      if (!player) return;
+      const time = Number(player.getCurrentTime?.());
+      const duration = Number(player.getDuration?.());
+      if (Number.isFinite(time)) setPlayhead(time);
+      if (Number.isFinite(duration) && duration > 0) setTrackDuration(duration);
+    }, 300);
+    return () => window.clearInterval(timer);
+  }, [selectedYoutube?.videoId, youtubePlaying]);
+
 
   useEffect(() => { if (!nowPlayingOpen) return; try { const data = JSON.parse(localStorage.getItem("noxa-studio-notes-v1") || "{}"); setPlayerLyrics(typeof data.lyrics === "string" ? data.lyrics : ""); } catch { setPlayerLyrics(""); } }, [nowPlayingOpen]);
   function savePlayerLyrics(value: string) { setPlayerLyrics(value); try { const data = JSON.parse(localStorage.getItem("noxa-studio-notes-v1") || "{}"); localStorage.setItem("noxa-studio-notes-v1", JSON.stringify({ ...data, lyrics: value })); } catch { localStorage.setItem("noxa-studio-notes-v1", JSON.stringify({ lyrics: value, chords: "" })); } }
@@ -377,6 +437,8 @@ export function NoxaMusicPanel() {
   }
 
   function sendYouTubeCommand(func: "playVideo" | "pauseVideo" | "stopVideo") {
+    const player = youtubePlayerRef.current;
+    if (player?.[func]) { player[func](); return; }
     youtubeFrameRef.current?.contentWindow?.postMessage(
       JSON.stringify({ event: "command", func, args: [] }),
       "https://www.youtube-nocookie.com"
@@ -479,6 +541,10 @@ export function NoxaMusicPanel() {
     audioRef.current?.pause();
     setPlaying(false);
     setSelectedYoutube(video);
+    setPlayhead(0);
+    setTrackDuration(0);
+    setNowPlayingOpen(true);
+    setShowPlayerLyrics(false);
     setYoutubePlaying(true);
   }
 
@@ -486,6 +552,15 @@ export function NoxaMusicPanel() {
     if (!selectedYoutube) return;
     sendYouTubeCommand(youtubePlaying ? "pauseVideo" : "playVideo");
     setYoutubePlaying(!youtubePlaying);
+  }
+  function toggleCurrentPlayback() {
+    if (selectedYoutube) toggleYouTubePlayback();
+    else void togglePlayback();
+  }
+  function seekCurrentPlayback(value: number) {
+    setPlayhead(value);
+    if (selectedYoutube) youtubePlayerRef.current?.seekTo?.(value, true);
+    else if (audioRef.current) audioRef.current.currentTime = value;
   }
 
   function stopYouTubePlayback() {
@@ -693,6 +768,7 @@ export function NoxaMusicPanel() {
               <button type="button" onClick={toggleYouTubePlayback} aria-label={youtubePlaying ? "Pause YouTube" : "Play YouTube"}>
                 {youtubePlaying ? <Pause size={19} /> : <Play size={19} />}
               </button>
+              <button type="button" onClick={() => { setNowPlayingOpen(true); setShowPlayerLyrics(true); }} aria-label="Tampilkan lirik YouTube"><AudioLines size={18}/><span style={{fontSize:12}}>Lirik</span></button>
               <button type="button" onClick={stopYouTubePlayback} aria-label="Stop YouTube">
                 <Square size={17} />
               </button>
@@ -842,9 +918,9 @@ export function NoxaMusicPanel() {
       )}
 
 
-      {nowPlayingOpen && active && (
+      {nowPlayingOpen && (active || selectedYoutube) && (
         <div role="dialog" aria-modal="true" aria-label="Now Playing" style={{position:"fixed",inset:0,zIndex:120,background:"#08090bf5",color:"#fff",display:"flex",flexDirection:"column",padding:"max(22px, env(safe-area-inset-top)) 22px max(24px, env(safe-area-inset-bottom))",overflowY:"auto",isolation:"isolate"}}>
-          {active.image && <div aria-hidden="true" style={{position:"absolute",inset:"-35px",zIndex:-1,backgroundImage:"linear-gradient(180deg,rgba(5,6,8,.72),rgba(5,6,8,.94)),url("+active.image+")",backgroundSize:"cover",backgroundPosition:"center",filter:"blur(34px)",opacity:.72,transform:"scale(1.12)"}}/>}
+          {playerImage && <div aria-hidden="true" style={{position:"absolute",inset:"-35px",zIndex:-1,backgroundImage:"linear-gradient(180deg,rgba(5,6,8,.72),rgba(5,6,8,.94)),url("+playerImage+")",backgroundSize:"cover",backgroundPosition:"center",filter:"blur(34px)",opacity:.72,transform:"scale(1.12)"}}/>}
           <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",minHeight:44}}>
             <button type="button" onClick={()=>setNowPlayingOpen(false)} aria-label="Tutup pemutar" style={{border:0,background:"#ffffff18",color:"#fff",borderRadius:14,width:42,height:42,fontSize:23}}>⌄</button>
             <span style={{fontSize:11,letterSpacing:2,color:"#c3c4c9"}}>{showPlayerLyrics?"LYRICS":"NOW PLAYING"}</span>
@@ -852,26 +928,26 @@ export function NoxaMusicPanel() {
           </div>
           {!showPlayerLyrics ? (
             <div style={{flex:1,display:"flex",flexDirection:"column",justifyContent:"center",width:"100%",maxWidth:520,margin:"0 auto"}}>
-              <div style={{width:"min(78vw,390px)",aspectRatio:"1",margin:"28px auto 34px",borderRadius:26,overflow:"hidden",background:active.image ? ("linear-gradient(180deg,#0000,#0005),url("+active.image+") center/cover") : "radial-gradient(circle at 30% 20%,#66616a,#24262b 55%,#111214)",boxShadow:"0 24px 80px #0009",display:"grid",placeItems:"center"}}>{!active.image && <AudioLines size={76} strokeWidth={1.1} color="#d5d5d8"/>}</div>
-              <h2 style={{fontSize:25,lineHeight:1.2,margin:"0 0 7px",fontWeight:750,overflowWrap:"anywhere"}}>{active.title}</h2><p style={{margin:0,color:"#c0c1c7",fontSize:15}}>{active.artist}</p>
-              <div style={{marginTop:30}}><input aria-label="Posisi lagu" type="range" min="0" max={Math.max(trackDuration,1)} step="0.1" value={Math.min(playhead,trackDuration||0)} disabled={!trackDuration || Capacitor.isNativePlatform()} onChange={e=>{const value=Number(e.target.value);setPlayhead(value);if(audioRef.current)audioRef.current.currentTime=value;}} style={{width:"100%",accentColor:"#f5f5f5"}}/><div style={{display:"flex",justifyContent:"space-between",fontSize:11,color:"#c0c1c7",marginTop:5}}><span>{Math.floor(playhead/60).toString().padStart(2,"0")}:{Math.floor(playhead%60).toString().padStart(2,"0")}</span><span>{trackDuration?Math.floor(trackDuration/60).toString().padStart(2,"0")+":"+Math.floor(trackDuration%60).toString().padStart(2,"0"):"--:--"}</span></div></div>
-              <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginTop:26}}><button type="button" onClick={previousTrack} aria-label="Lagu sebelumnya" style={{border:0,background:"transparent",color:"#ddd"}}><SkipBack size={25}/></button><button type="button" onClick={()=>void togglePlayback()} aria-label={playing?"Jeda":"Putar"} style={{width:68,height:68,border:0,borderRadius:50,background:"#f5f5f5",color:"#101114",display:"grid",placeItems:"center"}}>{playing?<Pause size={28} fill="currentColor"/>:<Play size={28} fill="currentColor"/>}</button><button type="button" onClick={nextTrack} aria-label="Lagu berikutnya" style={{border:0,background:"transparent",color:"#ddd"}}><SkipForward size={25}/></button></div>
-              <div style={{display:"flex",alignItems:"center",gap:12,marginTop:30,color:"#d0d1d5"}}><Volume2 size={17}/><input aria-label="Volume" type="range" min="0" max="100" value={volume} onChange={e=>{const value=Number(e.target.value);setVolume(value);if(audioRef.current)audioRef.current.volume=value/100;}} style={{flex:1,accentColor:"#ddd"}}/><span style={{fontSize:11,width:30,textAlign:"right"}}>{Math.round(volume)}%</span></div>
+              <div style={{width:"min(78vw,390px)",aspectRatio:"1",margin:"28px auto 34px",borderRadius:26,overflow:"hidden",background:playerImage ? ("linear-gradient(180deg,#0000,#0005),url("+playerImage+") center/cover") : "radial-gradient(circle at 30% 20%,#66616a,#24262b 55%,#111214)",boxShadow:"0 24px 80px #0009",display:"grid",placeItems:"center"}}>{!playerImage && <AudioLines size={76} strokeWidth={1.1} color="#d5d5d8"/>}</div>
+              <h2 style={{fontSize:25,lineHeight:1.2,margin:"0 0 7px",fontWeight:750,overflowWrap:"anywhere"}}>{playerTitle}</h2><p style={{margin:0,color:"#c0c1c7",fontSize:15}}>{playerArtist}</p>
+              <div style={{marginTop:30}}><input aria-label="Posisi lagu" type="range" min="0" max={Math.max(trackDuration,1)} step="0.1" value={Math.min(playhead,trackDuration||0)} disabled={!trackDuration || (!playerIsYoutube && Capacitor.isNativePlatform())} onChange={e=>seekCurrentPlayback(Number(e.target.value))} style={{width:"100%",accentColor:"#f5f5f5"}}/><div style={{display:"flex",justifyContent:"space-between",fontSize:11,color:"#c0c1c7",marginTop:5}}><span>{Math.floor(playhead/60).toString().padStart(2,"0")}:{Math.floor(playhead%60).toString().padStart(2,"0")}</span><span>{trackDuration?Math.floor(trackDuration/60).toString().padStart(2,"0")+":"+Math.floor(trackDuration%60).toString().padStart(2,"0"):"--:--"}</span></div></div>
+              <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginTop:26}}><button type="button" onClick={previousTrack} aria-label="Lagu sebelumnya" style={{border:0,background:"transparent",color:"#ddd"}}><SkipBack size={25}/></button><button type="button" onClick={toggleCurrentPlayback} aria-label={(playerIsYoutube?youtubePlaying:playing)?"Jeda":"Putar"} style={{width:68,height:68,border:0,borderRadius:50,background:"#f5f5f5",color:"#101114",display:"grid",placeItems:"center"}}>{(playerIsYoutube?youtubePlaying:playing)?<Pause size={28} fill="currentColor"/>:<Play size={28} fill="currentColor"/>}</button><button type="button" onClick={nextTrack} aria-label="Lagu berikutnya" style={{border:0,background:"transparent",color:"#ddd"}}><SkipForward size={25}/></button></div>
+              <div style={{display:"flex",alignItems:"center",gap:12,marginTop:30,color:"#d0d1d5"}}><Volume2 size={17}/><input aria-label="Volume" type="range" min="0" max="100" value={volume} onChange={e=>{const value=Number(e.target.value);setVolume(value);if(selectedYoutube) youtubePlayerRef.current?.setVolume?.(value); else if(audioRef.current)audioRef.current.volume=value/100;}} style={{flex:1,accentColor:"#ddd"}}/><span style={{fontSize:11,width:30,textAlign:"right"}}>{Math.round(volume)}%</span></div>
               <button type="button" onClick={()=>setShowPlayerLyrics(true)} style={{alignSelf:"center",marginTop:25,border:"1px solid #ffffff35",background:"#ffffff12",color:"#fff",padding:"11px 18px",borderRadius:14,fontSize:12}}>Buka lirik</button>
             </div>
           ) : (
             <div style={{width:"100%",maxWidth:520,margin:"auto",padding:"24px 0",display:"flex",flexDirection:"column",gap:18}}>
-              <div style={{display:"flex",alignItems:"center",gap:12}}>{active.image && <img src={active.image} alt="" style={{width:54,height:54,objectFit:"cover",borderRadius:12}}/>}<div><strong style={{display:"block",fontSize:17}}>{active.title}</strong><span style={{fontSize:12,color:"#b5b7bd"}}>{active.artist}</span></div></div>
+              <div style={{display:"flex",alignItems:"center",gap:12}}>{playerImage && <img src={playerImage} alt="" style={{width:54,height:54,objectFit:"cover",borderRadius:12}}/>}<div><strong style={{display:"block",fontSize:17}}>{playerTitle}</strong><span style={{fontSize:12,color:"#b5b7bd"}}>{playerArtist}</span></div></div>
               <p style={{fontSize:11,color:"#c4c6cd",textAlign:"center"}}>{lyricsStatus}</p>
               <div style={{textAlign:"center",padding:"25px 12px",borderTop:"1px solid #ffffff25",borderBottom:"1px solid #ffffff25",maxHeight:"48vh",overflowY:"auto",scrollBehavior:"smooth"}}>
                 {syncedLyricLines.length ? syncedLyricLines.map((line,index)=><p key={index} style={{fontSize:index===activeLyricIndex?26:18,lineHeight:1.5,fontWeight:index===activeLyricIndex?800:550,color:index===activeLyricIndex?"#fff":"#858993",opacity:index===activeLyricIndex?1:Math.max(.42,1-Math.abs(index-activeLyricIndex)*.12),transform:index===activeLyricIndex?"scale(1.025)":"scale(1)",transition:"color .28s ease, opacity .28s ease, transform .28s ease",margin:"15px 0",textShadow:index===activeLyricIndex?"0 0 24px #ffffff55":"none"}}>{line.text || "♪"}</p>) : playerLyrics.trim()?playerLyrics.split("\n").filter(line=>line.trim()).map((line,index)=><p key={index} style={{fontSize:19,lineHeight:1.5,color:"#c5c7cd",margin:"13px 0"}}>{line}</p>):<p style={{fontSize:19,color:"#c2c4ca",lineHeight:1.6}}>Lirik belum tersedia untuk lagu ini.</p>}
               </div>
               <p style={{fontSize:11,color:"#a5a7ae",textAlign:"center",lineHeight:1.5}}>Baris lirik aktif mengikuti posisi pemutaran apabila timestamp tersedia.</p>
               <textarea value={playerLyrics} onChange={e=>savePlayerLyrics(e.target.value)} placeholder="Lirik manual (opsional) jika lirik otomatis tidak ditemukan." style={{width:"100%",minHeight:90,background:"#111318cc",color:"#fff",border:"1px solid #ffffff30",borderRadius:14,padding:13,fontSize:14,lineHeight:1.6,resize:"vertical"}}/>
-              <div style={{display:"flex",justifyContent:"center",gap:12}}><button type="button" onClick={()=>setShowPlayerLyrics(false)} style={{border:"1px solid #ffffff35",background:"#ffffff12",color:"#fff",padding:"12px 17px",borderRadius:13}}>Kembali ke pemutar</button><button type="button" onClick={()=>void togglePlayback()} style={{border:0,background:"#f5f5f5",color:"#111",padding:"12px 17px",borderRadius:13}}>{playing?"Jeda":"Putar"}</button></div>
+              <div style={{display:"flex",justifyContent:"center",gap:12}}><button type="button" onClick={()=>setShowPlayerLyrics(false)} style={{border:"1px solid #ffffff35",background:"#ffffff12",color:"#fff",padding:"12px 17px",borderRadius:13}}>Kembali ke pemutar</button><button type="button" onClick={toggleCurrentPlayback} style={{border:0,background:"#f5f5f5",color:"#111",padding:"12px 17px",borderRadius:13}}>{(playerIsYoutube?youtubePlaying:playing)?"Jeda":"Putar"}</button></div>
             </div>
           )}
-          {Capacitor.isNativePlatform() && <p style={{fontSize:10,color:"#9b9da4",textAlign:"center",margin:"10px 0 0"}}>Kontrol seek dan volume sistem bergantung pada sumber audio.</p>}
+          {playerIsYoutube && <p style={{fontSize:10,color:"#9b9da4",textAlign:"center",margin:"10px 0 0"}}>Sinkronisasi menggunakan waktu pemutar YouTube resmi yang tertanam.</p>}
         </div>
       )}
 
