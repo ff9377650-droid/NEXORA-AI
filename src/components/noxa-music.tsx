@@ -84,6 +84,7 @@ export function NoxaMusicPanel() {
   const fileRef = useRef<HTMLInputElement>(null);
   const youtubeFrameRef = useRef<HTMLDivElement>(null);
   const youtubePlayerRef = useRef<any>(null);
+  const activeLyricElementRef = useRef<HTMLParagraphElement | null>(null);
 
   const [tracks, setTracks] = useState<Track[]>([]);
   const [current, setCurrent] = useState(0);
@@ -344,11 +345,16 @@ export function NoxaMusicPanel() {
       if (!player) return;
       const time = Number(player.getCurrentTime?.());
       const duration = Number(player.getDuration?.());
-      if (Number.isFinite(time)) setPlayhead(time);
-      if (Number.isFinite(duration) && duration > 0) setTrackDuration(duration);
-    }, 300);
+      if (Number.isFinite(time)) setPlayhead(previous => Math.abs(previous - time) >= 0.08 ? time : previous);
+      if (Number.isFinite(duration) && duration > 0) setTrackDuration(previous => Math.abs(previous - duration) > 0.5 ? duration : previous);
+    }, 100);
     return () => window.clearInterval(timer);
   }, [selectedYoutube?.videoId, youtubePlaying]);
+
+  useEffect(() => {
+    if (!showPlayerLyrics || activeLyricIndex < 0) return;
+    activeLyricElementRef.current?.scrollIntoView({ behavior: "auto", block: "center" });
+  }, [activeLyricIndex, showPlayerLyrics]);
 
 
   useEffect(() => { if (!nowPlayingOpen || selectedYoutube || syncedLyricLines.length || playerLyrics.trim()) return; try { const data = JSON.parse(localStorage.getItem("noxa-studio-notes-v1") || "{}"); if (typeof data.lyrics === "string") setPlayerLyrics(data.lyrics); } catch { /* Ignore invalid local notes. */ } }, [nowPlayingOpen, selectedYoutube, syncedLyricLines.length]);
@@ -1042,8 +1048,8 @@ export function NoxaMusicPanel() {
             <div style={{width:"100%",maxWidth:520,margin:"auto",padding:"24px 0",display:"flex",flexDirection:"column",gap:18}}>
               <div style={{display:"flex",alignItems:"center",gap:12}}>{playerImage && <img src={playerImage} alt="" style={{width:54,height:54,objectFit:"cover",borderRadius:12}}/>}<div><strong style={{display:"block",fontSize:17}}>{playerTitle}</strong><span style={{fontSize:12,color:"#b5b7bd"}}>{playerArtist}</span></div></div>
               <p style={{fontSize:11,color:"#c4c6cd",textAlign:"center"}}>{lyricsStatus}</p>
-              <div style={{textAlign:"center",padding:"8px 8px",borderTop:"1px solid #ffffff20",borderBottom:"1px solid #ffffff20",maxHeight:"56vh",minHeight: syncedLyricLines.length ? 0 : 100,overflowY:"auto",scrollBehavior:"smooth"}}>
-                {syncedLyricLines.length ? syncedLyricLines.map((line,index)=><p key={index} style={{fontSize:index===activeLyricIndex?25:16,lineHeight:1.35,fontWeight:index===activeLyricIndex?800:500,color:index===activeLyricIndex?"#fff":"#858993",opacity:index===activeLyricIndex?1:Math.max(.3,1-Math.abs(index-activeLyricIndex)*.16),transition:"color .18s ease, opacity .18s ease",margin:"6px 0",textShadow:index===activeLyricIndex?"0 0 18px #ffffff45":"none"}}>{line.text}</p>) : playerLyrics.trim()?playerLyrics.split("\n").filter(line=>line.trim()).map((line,index)=><p key={index} style={{fontSize:17,lineHeight:1.35,color:"#c5c7cd",margin:"6px 0"}}>{line}</p>):<p style={{fontSize:16,color:"#c2c4ca",lineHeight:1.5}}>Lirik belum tersedia untuk lagu ini.</p>}
+              <div style={{textAlign:"center",padding:"8px 8px",borderTop:"1px solid #ffffff20",borderBottom:"1px solid #ffffff20",maxHeight:"58vh",minHeight:0,overflowY:"auto",scrollBehavior:"auto"}}>
+                {syncedLyricLines.length ? syncedLyricLines.slice(Math.max(0, (activeLyricIndex < 0 ? 0 : activeLyricIndex) - 3), Math.min(syncedLyricLines.length, (activeLyricIndex < 0 ? 0 : activeLyricIndex) + 4)).map((line,visibleIndex)=>{const index=Math.max(0,(activeLyricIndex < 0 ? 0 : activeLyricIndex)-3)+visibleIndex; return <p key={index} ref={index===activeLyricIndex?activeLyricElementRef:null} style={{fontSize:index===activeLyricIndex?25:16,lineHeight:1.3,fontWeight:index===activeLyricIndex?800:500,color:index===activeLyricIndex?"#fff":"#858993",opacity:index===activeLyricIndex?1:.55,transition:"color .08s linear, opacity .08s linear",margin:"5px 0",textShadow:index===activeLyricIndex?"0 0 16px #ffffff40":"none"}}>{line.text}</p>}) : playerLyrics.trim()?playerLyrics.split("\n").filter(line=>line.trim()).map((line,index)=><p key={index} style={{fontSize:17,lineHeight:1.35,color:"#c5c7cd",margin:"6px 0"}}>{line}</p>):<p style={{fontSize:16,color:"#c2c4ca",lineHeight:1.5}}>Lirik belum tersedia untuk lagu ini.</p>}
               </div>
               {!syncedLyricLines.length && <textarea value={playerLyrics} onChange={e=>savePlayerLyrics(e.target.value)} placeholder="Tambahkan lirik manual jika diperlukan." style={{width:"100%",minHeight:64,maxHeight:110,background:"#111318cc",color:"#fff",border:"1px solid #ffffff30",borderRadius:12,padding:10,fontSize:13,lineHeight:1.45,resize:"vertical"}}/>}
               <div style={{display:"flex",justifyContent:"center",gap:12}}><button type="button" onClick={()=>setShowPlayerLyrics(false)} style={{border:"1px solid #ffffff35",background:"#ffffff12",color:"#fff",padding:"12px 17px",borderRadius:13}}>Kembali ke pemutar</button><button type="button" onClick={toggleCurrentPlayback} style={{border:0,background:"#f5f5f5",color:"#111",padding:"12px 17px",borderRadius:13}}>{(playerIsYoutube?youtubePlaying:playing)?"Jeda":"Putar"}</button></div>
