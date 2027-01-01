@@ -20,12 +20,15 @@ type ImageModel = { id: string; name: string; supportedParameters?: Record<strin
 type ChatSession = { id: string; title: string; messages: ChatMessage[]; modelId: string; updatedAt: number };
 
 const tokenPackages = [
-  { id: "p25000", price: 25000, tokens: 6000000 },
-  { id: "p50000", price: 50000, tokens: 30000000 },
-  { id: "p60000", price: 60000, tokens: 40000000 },
-  { id: "p70000", price: 70000, tokens: 50000000 },
-  { id: "p80000", price: 80000, tokens: 60000000 },
-  { id: "p100000", price: 100000, tokens: 80000000 }
+  { id: "perdana", name: "Perdana", price: 10000, tokens: 23000000, baseTokens: 20000000, bonus: 3000000, group: "regular", tag: "Pembelian pertama" },
+  { id: "hemat", name: "Hemat", price: 25000, tokens: 72000000, baseTokens: 60000000, bonus: 12000000, group: "regular", tag: "Populer" },
+  { id: "pro", name: "Pro", price: 45000, tokens: 150000000, baseTokens: 120000000, bonus: 30000000, group: "regular", tag: "10% lebih murah" },
+  { id: "bisnis", name: "Bisnis", price: 129000, tokens: 520000000, baseTokens: 400000000, bonus: 120000000, group: "regular", tag: "" },
+  { id: "mega", name: "Mega", price: 299000, tokens: 1300000000, baseTokens: 1000000000, bonus: 300000000, group: "wholesale", tag: "" },
+  { id: "ultra", name: "Ultra", price: 699000, tokens: 3375000000, baseTokens: 2500000000, bonus: 875000000, group: "wholesale", tag: "" },
+  { id: "sultan", name: "Sultan", price: 1590000, tokens: 8400000000, baseTokens: 6000000000, bonus: 2400000000, group: "wholesale", tag: "" },
+  { id: "korporat", name: "Korporat", price: 3890000, tokens: 21000000000, baseTokens: 15000000000, bonus: 6000000000, group: "wholesale", tag: "" },
+  { id: "raja", name: "Raja", price: 5000000, tokens: 28000000000, baseTokens: 20000000000, bonus: 8000000000, group: "wholesale", tag: "Termurah per token" }
 ] as const;
 
 
@@ -1311,10 +1314,19 @@ export default function HomePage() {
           {section === "Top Up" && (
             <div className="content-card token-page">
               <div className="page-heading"><div><span className="eyebrow">NEXORA WALLET</span><h1>Top Up Token</h1><p>Pilih paket token yang sesuai dengan kebutuhan Anda.</p></div></div>
-              <div className="token-package-grid">
-                {tokenPackages.map(item => <button type="button" key={item.id} className={selectedPackageId === item.id ? "token-package selected" : "token-package"} onClick={() => setSelectedPackageId(item.id)}><span>{formatRupiah(item.price)}</span><strong>{formatTokens(item.tokens)}</strong><small>Token</small>{selectedPackageId === item.id && <em>Dipilih</em>}</button>)}
+              <div className="token-package-section">
+                <h2>Paket reguler (4)</h2>
+                <div className="token-package-grid">
+                  {tokenPackages.filter(item => item.group === "regular").map(item => <button type="button" key={item.id} className={selectedPackageId === item.id ? "token-package selected" : "token-package"} onClick={() => setSelectedPackageId(item.id)}><span>{item.name}</span><strong>{formatRupiah(item.price)}</strong><small>{formatTokens(item.baseTokens)} token</small><b>+{formatTokens(item.bonus)} bonus · total {formatTokens(item.tokens)}</b>{item.tag && <i>{item.tag}</i>}{selectedPackageId === item.id && <em>✓</em>}</button>)}
+                </div>
               </div>
-              <div className="token-order-summary"><span>Paket dipilih</span><strong>{formatRupiah(tokenPackages.find(item => item.id === selectedPackageId)?.price || 25000)}</strong><span>Token diterima</span><strong>{formatTokens(tokenPackages.find(item => item.id === selectedPackageId)?.tokens || 6000000)} token</strong></div>
+              <div className="token-package-section">
+                <h2>Paket grosir (5)</h2>
+                <div className="token-package-grid">
+                  {tokenPackages.filter(item => item.group === "wholesale").map(item => <button type="button" key={item.id} className={selectedPackageId === item.id ? "token-package selected" : "token-package"} onClick={() => setSelectedPackageId(item.id)}><span>{item.name}</span><strong>{formatRupiah(item.price)}</strong><small>{formatTokens(item.baseTokens)} token</small><b>+{formatTokens(item.bonus)} bonus · total {formatTokens(item.tokens)}</b>{item.tag && <i>{item.tag}</i>}{selectedPackageId === item.id && <em>✓</em>}</button>)}
+                </div>
+              </div>
+              <div className="token-order-summary"><span>Paket dipilih</span><strong>{tokenPackages.find(item => item.id === selectedPackageId)?.name}</strong><span>Harga</span><strong>{formatRupiah(tokenPackages.find(item => item.id === selectedPackageId)?.price || 10000)}</strong><span>Token diterima</span><strong>{formatTokens(tokenPackages.find(item => item.id === selectedPackageId)?.tokens || 23000000)} token</strong></div>
               {notice && <p className="notice" role="status">{notice}</p>}
               <button className="token-primary-button" disabled={topupBusy} onClick={startTopupPayment}><CreditCard size={18} /> {topupBusy ? "Membuat pesanan..." : "Lanjut ke Pembayaran"}</button>
               <button className="token-back-button" onClick={() => setSection("Saldo Token")}><ArrowLeft size={16} /> Kembali ke Saldo</button>
