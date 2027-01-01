@@ -270,6 +270,23 @@ export function NoxaMusicPanel() {
     );
   }
 
+  // Open YouTube through its official app/site. Background playback and ad
+  // handling remain controlled by YouTube and the user's account entitlements.
+  function openYouTubeOfficial(video: YouTubeVideo) {
+    const url = `https://www.youtube.com/watch?v=${encodeURIComponent(video.videoId)}`;
+    window.open(url, "_blank", "noopener,noreferrer");
+  }
+
+  // Spotify playback is delegated to the official Spotify app/site. NEXORA
+  // does not proxy streams, remove ads, or bypass Spotify subscription rules.
+  function openSpotifySearch() {
+    const search = query.trim();
+    const url = search
+      ? `https://open.spotify.com/search/${encodeURIComponent(search)}`
+      : "https://open.spotify.com/";
+    window.open(url, "_blank", "noopener,noreferrer");
+  }
+
   function playYouTubeVideo(video: YouTubeVideo) {
     audioRef.current?.pause();
     setPlaying(false);
@@ -489,6 +506,9 @@ export function NoxaMusicPanel() {
               <button type="button" onClick={stopYouTubePlayback} aria-label="Stop YouTube">
                 <Square size={17} />
               </button>
+              <button type="button" onClick={() => openYouTubeOfficial(selectedYoutube)} aria-label="Buka di YouTube">
+                <span style={{fontSize:12,fontWeight:600}}>Buka YouTube</span>
+              </button>
             </div>
           </div>
         </div>
@@ -547,12 +567,13 @@ export function NoxaMusicPanel() {
 
       {tab === "search" && (
         <div className="noxa-content-card noxa-search-page">
-          <div className="noxa-search-intro"><span className="noxa-label">SEARCH MUSIC</span><h2>What do you want to hear?</h2><p>Cari judul lagu, artis, atau nama kanal di YouTube.</p></div>
+          <div className="noxa-search-intro"><span className="noxa-label">SEARCH MUSIC</span><h2>What do you want to hear?</h2><p>Cari musik dari YouTube, Spotify, atau katalog audio berlisensi yang dapat diputar di latar belakang.</p></div>
           <div className="noxa-search">
             <Search size={18}/>
             <input value={query} onChange={event => setQuery(event.target.value)} onKeyDown={event => {if(event.key === "Enter") void searchYouTube();}} placeholder="Lagu atau nama artis..."/>
             <button type="button" className="noxa-outline-button" onClick={searchYouTube} disabled={youtubeLoading}>{youtubeLoading ? "Searching..." : "Search YouTube"}</button>
             <button type="button" className="noxa-outline-button" onClick={searchJamendo} disabled={jamendoLoading}>{jamendoLoading ? "Searching..." : "Search background music"}</button>
+            <button type="button" className="noxa-outline-button" onClick={openSpotifySearch}>Open Spotify</button>
           </div>
           {youtubeError && <p className="noxa-helper">{youtubeError}</p>}
           {jamendoError && <p className="noxa-helper">{jamendoError}</p>}
