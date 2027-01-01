@@ -3910,3 +3910,18 @@ input:focus-visible {
     padding-bottom: max(18px, env(safe-area-inset-bottom));
   }
 }
+
+
+/* NEXORA top-up package cards */
+.token-package-section{display:grid;gap:12px}
+.token-package-section>h2{margin:8px 0 0;font-size:15px;font-weight:750;color:#5146d8}
+.token-package{min-height:190px;align-content:start;gap:8px;padding:17px 15px;border-radius:22px;border-color:#e4e5eb;color:#1d2438}
+.token-package.selected{border:2px solid #5146df;background:#f5f5ff;padding:16px 14px;box-shadow:none}
+.token-package>span{font-size:14px;font-weight:650;color:#62677a}
+.token-package>strong{font-size:clamp(20px,4.6vw,26px);letter-spacing:-.5px;color:#171d32}
+.token-package>small{font-size:13px;color:#747b8a}
+.token-package>b{font-size:12px;line-height:1.5;color:#a46625}
+.token-package>i{align-self:end;margin-top:auto;padding:5px 10px;border-radius:20px;background:#e6f8f0;color:#18785c;font-size:11px;font-style:normal;font-weight:700}
+.token-package>em{right:12px;top:12px;display:grid;place-items:center;width:25px;height:25px;border-radius:50%;background:#5146df;color:#fff;font-size:13px}
+.token-order-summary{border-radius:16px}
+@media(max-width:480px){.token-package{min-height:190px;padding:14px 11px}.token-package.selected{padding:13px 10px}.token-package>strong{font-size:21px}}
