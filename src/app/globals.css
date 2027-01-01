@@ -3959,3 +3959,48 @@ input:focus-visible {
 .nx-payment-empty strong{color:#344057}
 .nx-payment-empty p{margin:7px 0 0;color:#8790a1;font-size:13px}
 @media(max-width:600px){.nx-payment-admin{padding:15px;margin:20px 0;border-radius:19px}.nx-payment-admin-head{flex-direction:column}.nx-payment-card{padding:15px}.nx-payment-amount strong{font-size:24px}}
+
+
+/* Skills modal layout correction: one scrollable content column, no overlapping sections */
+.nx-skill-content{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin;scrollbar-color:#c4cedd transparent}
+.nx-skill-content::-webkit-scrollbar{width:5px}
+.nx-skill-content::-webkit-scrollbar-thumb{background:#c4cedd;border-radius:8px}
+.nx-skill-content>.nx-explore-section{flex:0 0 auto;width:100%;margin:18px 0 8px;padding:0 22px}
+.nx-skill-content>.nx-explore-section:first-child{margin-top:18px}
+.nx-explore-heading{display:grid;gap:5px;margin-bottom:12px}
+.nx-explore-heading strong{font-size:15px;line-height:1.35;color:#293b56}
+.nx-explore-heading span{font-size:12px;line-height:1.55;color:#7e8ba0}
+.nx-explore-models{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.nx-explore-model{min-height:116px;align-items:flex-start;padding:14px;border:1px solid #e3e9f1;border-radius:15px;background:#fff;text-align:left}
+.nx-explore-model-info{display:grid;gap:4px;min-width:0}
+.nx-explore-model-info strong{font-size:14px;color:#283b57}
+.nx-explore-model-info small{font-size:11px;color:#8793a5}
+.nx-explore-model-description{font-size:11px;line-height:1.5;color:#748197}
+.nx-explore-model-action{align-self:flex-end;flex:0 0 auto;padding:7px 9px;border-radius:9px;background:#eef3fa;color:#405b7c;font-size:10px;font-weight:700;white-space:nowrap}
+.nx-explore-categories{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.nx-explore-categories button{min-width:0;min-height:78px;padding:13px;border:1px solid #e4e9f1;border-radius:14px;background:#fff;text-align:left}
+.nx-explore-categories button strong{font-size:12px;color:#334760}
+.nx-explore-categories button small{font-size:11px;line-height:1.5;color:#8390a2}
+.nx-skill-content>.nx-skill-search{position:relative;flex:0 0 auto;min-height:52px;margin:14px 22px 10px;padding:7px 8px 7px 12px;border:1px solid #dbe3ee;border-radius:14px;background:#fff;box-shadow:0 4px 14px rgba(35,55,85,.045)}
+.nx-skill-content>.nx-skill-search input{width:0;min-width:0;height:36px;font-size:13px}
+.nx-skill-content>.nx-skill-search button{min-height:36px;padding:0 14px;border-radius:10px;font-size:11px;white-space:nowrap}
+.nx-skill-content>.nx-skill-upload{flex:0 0 auto;min-height:82px;margin:8px 22px 14px;padding:14px;border:1px dashed #cbd7e6;border-radius:15px;background:#f8faff}
+.nx-skill-content>.nx-skill-upload>span{display:flex;align-items:center;gap:8px;min-width:0;font-size:11px;line-height:1.5}
+.nx-skill-content>.nx-skill-upload button{min-height:38px;border-radius:10px;font-size:11px;white-space:nowrap}
+.nx-skill-content>.nx-skill-results{flex:0 0 auto;min-height:150px;padding:0 22px 22px}
+.nx-skill-content>.nx-skill-results:empty{display:none}
+.nx-skill-content>.nx-model-skill-page,.nx-skill-content>.nx-skill-detail-page{flex:0 0 auto;margin:16px 22px;padding:18px;border:1px solid #e5eaf2;border-radius:16px;background:#fff}
+.nx-skill-foot{flex:0 0 auto}
+@media(max-width:560px){
+ .nx-skill-content>.nx-explore-section{margin:15px 0 7px;padding:0 15px}
+ .nx-explore-models{grid-template-columns:1fr;gap:9px}
+ .nx-explore-model{min-height:0;display:flex;align-items:center;padding:13px}
+ .nx-explore-model-info{flex:1}
+ .nx-explore-model-description{font-size:11px}
+ .nx-explore-categories{grid-template-columns:1fr;gap:8px}
+ .nx-explore-categories button{min-height:68px;padding:12px}
+ .nx-skill-content>.nx-skill-search{margin:12px 15px 9px;gap:7px}
+ .nx-skill-content>.nx-skill-upload{margin:8px 15px 12px;align-items:flex-start;flex-direction:column}
+ .nx-skill-content>.nx-skill-results{padding:0 15px 20px}
+ .nx-skill-content>.nx-model-skill-page,.nx-skill-content>.nx-skill-detail-page{margin:12px 15px;padding:15px}
+}
