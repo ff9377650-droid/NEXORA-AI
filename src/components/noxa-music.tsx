@@ -205,6 +205,19 @@ export function NoxaMusicPanel() {
               if (cancelled) return;
               setTrackDuration(event.target.getDuration?.() || 0);
               setPlayhead(event.target.getCurrentTime?.() || 0);
+              setYoutubePlaying(false);
+            },
+            onError: (event: any) => {
+              if (cancelled) return;
+              setYoutubePlaying(false);
+              const messages: Record<number,string> = {
+                2: "ID video YouTube tidak valid.",
+                5: "Video tidak dapat diputar di pemutar HTML5.",
+                100: "Video YouTube tidak ditemukan atau sudah dihapus.",
+                101: "Pemilik video tidak mengizinkan pemutaran tertanam.",
+                150: "Pemilik video tidak mengizinkan pemutaran tertanam."
+              };
+              setYoutubeError(messages[event.data] || "YouTube gagal memuat video. Coba video lain atau buka di YouTube.");
             },
             onStateChange: (event: any) => {
               if (cancelled) return;
@@ -543,9 +556,10 @@ export function NoxaMusicPanel() {
     setSelectedYoutube(video);
     setPlayhead(0);
     setTrackDuration(0);
-    setNowPlayingOpen(true);
+    setNowPlayingOpen(false);
     setShowPlayerLyrics(false);
-    setYoutubePlaying(true);
+    setYoutubePlaying(false);
+    setYoutubeError("");
   }
 
   function toggleYouTubePlayback() {
@@ -752,7 +766,7 @@ export function NoxaMusicPanel() {
             <iframe
               ref={youtubeFrameRef}
               key={selectedYoutube.videoId}
-              src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(selectedYoutube.videoId)}?autoplay=1&controls=1&playsinline=1&enablejsapi=1&origin=${typeof window !== "undefined" ? window.location.origin : ""}`}
+              src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(selectedYoutube.videoId)}?autoplay=0&controls=1&playsinline=1&enablejsapi=1&origin=${typeof window !== "undefined" ? window.location.origin : ""}`}
               title={selectedYoutube.title}
               allow="autoplay; encrypted-media; picture-in-picture"
               allowFullScreen
