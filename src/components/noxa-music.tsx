@@ -82,7 +82,7 @@ type JamendoTrack = {
 export function NoxaMusicPanel() {
   const audioRef = useRef<HTMLAudioElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
-  const youtubeFrameRef = useRef<HTMLIFrameElement>(null);
+  const youtubeFrameRef = useRef<HTMLDivElement>(null);
   const youtubePlayerRef = useRef<any>(null);
 
   const [tracks, setTracks] = useState<Track[]>([]);
@@ -266,17 +266,28 @@ export function NoxaMusicPanel() {
   useEffect(() => {
     if (!selectedYoutube || !youtubeFrameRef.current) return;
     let cancelled = false;
+    let pollId: number | undefined;
     const startPlayer = () => {
       if (cancelled || !youtubeFrameRef.current || !(window as any).YT?.Player) return;
       try {
         youtubePlayerRef.current?.destroy?.();
         youtubePlayerRef.current = new (window as any).YT.Player(youtubeFrameRef.current, {
+          videoId: selectedYoutube.videoId,
+          playerVars: {
+            autoplay: 1,
+            controls: 1,
+            playsinline: 1,
+            rel: 0,
+            enablejsapi: 1,
+            origin: window.location.origin
+          },
           events: {
             onReady: (event: any) => {
               if (cancelled) return;
               setTrackDuration(event.target.getDuration?.() || 0);
               setPlayhead(event.target.getCurrentTime?.() || 0);
-              setYoutubePlaying(event.target.getPlayerState?.() === 1);
+              // Playback is requested from the user's selection action.
+              event.target.playVideo?.();
             },
             onError: (event: any) => {
               if (cancelled) return;
@@ -288,7 +299,7 @@ export function NoxaMusicPanel() {
                 101: "Pemilik video tidak mengizinkan pemutaran tertanam.",
                 150: "Pemilik video tidak mengizinkan pemutaran tertanam."
               };
-              setYoutubeError(messages[event.data] || "YouTube gagal memuat video. Coba video lain atau buka di YouTube.");
+              setYoutubeError(messages[event.data] || "YouTube gagal memuat video. Coba buka video melalui YouTube.");
             },
             onStateChange: (event: any) => {
               if (cancelled) return;
@@ -297,14 +308,16 @@ export function NoxaMusicPanel() {
             }
           }
         });
-      } catch { /* Embedded player can be blocked by browser policy. */ }
+      } catch {
+        if (!cancelled) setYoutubeError("Pemutar YouTube gagal dimulai. Muat ulang halaman dan coba lagi.");
+      }
     };
     const w = window as any;
     if (w.YT?.Player) startPlayer();
     else {
-      const existing = document.querySelector('script[data-noxa-youtube-api="true"]');
-      if (!existing) {
-        const script = document.createElement("script");
+      let script = document.querySelector<HTMLScriptElement>('script[data-noxa-youtube-api="true"]');
+      if (!script) {
+        script = document.createElement("script");
         script.src = "https://www.youtube.com/iframe_api";
         script.async = true;
         script.dataset.noxaYoutubeApi = "true";
@@ -312,10 +325,17 @@ export function NoxaMusicPanel() {
       }
       const previous = w.onYouTubeIframeAPIReady;
       w.onYouTubeIframeAPIReady = () => { previous?.(); startPlayer(); };
-      const wait = window.setInterval(() => { if (w.YT?.Player) { window.clearInterval(wait); startPlayer(); } }, 150);
+      const wait = window.setInterval(() => {
+        if (w.YT?.Player) { window.clearInterval(wait); startPlayer(); }
+      }, 150);
       window.setTimeout(() => window.clearInterval(wait), 15000);
     }
-    return () => { cancelled = true; youtubePlayerRef.current?.destroy?.(); youtubePlayerRef.current = null; };
+    return () => {
+      cancelled = true;
+      if (pollId) window.clearInterval(pollId);
+      youtubePlayerRef.current?.destroy?.();
+      youtubePlayerRef.current = null;
+    };
   }, [selectedYoutube?.videoId]);
   useEffect(() => {
     if (!selectedYoutube || !youtubePlaying) return;
@@ -834,13 +854,12 @@ export function NoxaMusicPanel() {
       {selectedYoutube && (
         <div className="noxa-youtube-player-card">
           <div className="noxa-youtube-frame">
-            <iframe
+            <div
               ref={youtubeFrameRef}
               key={selectedYoutube.videoId}
-              src={`https://www.youtube.com/embed/${encodeURIComponent(selectedYoutube.videoId)}?autoplay=1&controls=1&playsinline=1&enablejsapi=1&rel=0&origin=${typeof window !== "undefined" ? window.location.origin : ""}`}
-              title={selectedYoutube.title}
-              allow="autoplay; encrypted-media; picture-in-picture"
-              allowFullScreen
+              data-video-title={selectedYoutube.title}
+              aria-label={`Pemutar YouTube: ${selectedYoutube.title}`}
+              style={{width:"100%",height:"100%",minHeight:220,background:"#000"}}
             />
           </div>
           <div className="noxa-youtube-now-playing">
