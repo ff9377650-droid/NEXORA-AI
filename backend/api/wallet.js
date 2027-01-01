@@ -1,10 +1,13 @@
 const PACKAGES = {
-  p25000: { amount: 25000, tokens: 6000000 },
-  p50000: { amount: 50000, tokens: 30000000 },
-  p60000: { amount: 60000, tokens: 40000000 },
-  p70000: { amount: 70000, tokens: 50000000 },
-  p80000: { amount: 80000, tokens: 60000000 },
-  p100000: { amount: 100000, tokens: 80000000 }
+  perdana: { amount: 10000, tokens: 23000000 },
+  hemat: { amount: 25000, tokens: 72000000 },
+  pro: { amount: 45000, tokens: 150000000 },
+  bisnis: { amount: 129000, tokens: 520000000 },
+  mega: { amount: 299000, tokens: 1300000000 },
+  ultra: { amount: 699000, tokens: 3375000000 },
+  sultan: { amount: 1590000, tokens: 8400000000 },
+  korporat: { amount: 3890000, tokens: 21000000000 },
+  raja: { amount: 5000000, tokens: 28000000000 }
 };
 const URL = process.env.SUPABASE_URL;
 const ANON = process.env.SUPABASE_ANON_KEY;
