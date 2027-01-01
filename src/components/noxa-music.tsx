@@ -271,7 +271,7 @@ export function NoxaMusicPanel() {
     const startPlayer = () => {
       if (cancelled || !youtubeFrameRef.current || !(window as any).YT?.Player) return;
       try {
-        youtubePlayerRef.current?.destroy?.();
+        try { youtubePlayerRef.current?.destroy?.(); } catch { /* Ignore stale iframe teardown during track changes. */ }
         youtubePlayerRef.current = new (window as any).YT.Player(youtubeFrameRef.current, {
           videoId: selectedYoutube.videoId,
           playerVars: {
@@ -334,7 +334,7 @@ export function NoxaMusicPanel() {
     return () => {
       cancelled = true;
       if (pollId) window.clearInterval(pollId);
-      youtubePlayerRef.current?.destroy?.();
+      try { youtubePlayerRef.current?.destroy?.(); } catch { /* Ignore stale iframe teardown during track changes. */ }
       youtubePlayerRef.current = null;
     };
   }, [selectedYoutube?.videoId]);
@@ -353,7 +353,11 @@ export function NoxaMusicPanel() {
 
   useEffect(() => {
     if (!showPlayerLyrics || activeLyricIndex < 0) return;
-    activeLyricElementRef.current?.scrollIntoView({ behavior: "auto", block: "center" });
+    try {
+      activeLyricElementRef.current?.scrollIntoView?.({ behavior: "auto", block: "center" });
+    } catch {
+      // Keep playback working if the embedded WebView cannot scroll lyric nodes.
+    }
   }, [activeLyricIndex, showPlayerLyrics]);
 
 
@@ -647,6 +651,7 @@ export function NoxaMusicPanel() {
   }
 
   function playYouTubeVideo(video: YouTubeVideo) {
+    try { youtubePlayerRef.current?.stopVideo?.(); } catch { /* Ignore a player already being replaced. */ }
     audioRef.current?.pause();
     setPlaying(false);
     setSelectedYoutube(video);
@@ -788,6 +793,11 @@ export function NoxaMusicPanel() {
   }
 
   function selectTrack(index: number) {
+    try { youtubePlayerRef.current?.stopVideo?.(); } catch { /* Ignore a player already being replaced. */ }
+    setSelectedYoutube(null);
+    setYoutubePlaying(false);
+    setPlayhead(0);
+    setTrackDuration(0);
     setCurrent(index);
     setPlaying(false);
     const track = tracks[index];
