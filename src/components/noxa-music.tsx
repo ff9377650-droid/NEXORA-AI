@@ -107,6 +107,8 @@ export function NoxaMusicPanel() {
   const [trackDuration, setTrackDuration] = useState(0);
   const [showPlayerLyrics, setShowPlayerLyrics] = useState(false);
   const [playerLyrics, setPlayerLyrics] = useState("");
+  const [syncedLyricLines, setSyncedLyricLines] = useState<{time:number;text:string}[]>([]);
+  const [lyricsStatus, setLyricsStatus] = useState("Menunggu lagu diputar");
   const [notesLoaded, setNotesLoaded] = useState(false);
   const [spotifyToken, setSpotifyToken] = useState<SpotifyToken | null>(null);
   const [spotifyPlaylists, setSpotifyPlaylists] = useState<SpotifyPlaylist[]>([]);
@@ -134,6 +136,57 @@ export function NoxaMusicPanel() {
   }, []);
 
   const active = tracks[current];
+  useEffect(() => {
+    let cancelled = false;
+    setSyncedLyricLines([]);
+    setPlayerLyrics("");
+    setLyricsStatus(active ? "Mencari lirik tersinkronisasi…" : "Pilih lagu untuk menampilkan lirik");
+    if (!active) return;
+    const title = active.title.trim();
+    const artist = active.artist && !["Musik perangkat", "Sumber audio eksternal"].includes(active.artist) ? active.artist.trim() : "";
+    if (!title) { setLyricsStatus("Judul lagu tidak tersedia"); return; }
+    const lookup = async () => {
+      try {
+        const params = new URLSearchParams({ q: [title, artist].filter(Boolean).join(" ") });
+        const response = await fetch("https://lrclib.net/api/search?" + params.toString(), { headers: { Accept: "application/json" } });
+        if (!response.ok) throw new Error("Layanan lirik tidak tersedia");
+        const results = await response.json();
+        if (cancelled) return;
+        const normalize = (value: string) => value.toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+        const list = Array.isArray(results) ? results : [];
+        const match = list.find((item: any) => normalize(item.trackName || item.name || "") === normalize(title) && (!artist || normalize(item.artistName || "") === normalize(artist)) && typeof item.syncedLyrics === "string" && item.syncedLyrics.trim())
+          || list.find((item: any) => normalize(item.trackName || item.name || "") === normalize(title) && typeof item.syncedLyrics === "string" && item.syncedLyrics.trim());
+        if (!match) {
+          const plain = list.find((item: any) => normalize(item.trackName || item.name || "") === normalize(title) && item.plainLyrics);
+          if (plain) { setPlayerLyrics(plain.plainLyrics); setLyricsStatus("Lirik ditemukan, tetapi belum memiliki timestamp untuk animasi sinkron."); }
+          else setLyricsStatus("Lirik tersinkronisasi belum tersedia untuk lagu ini.");
+          return;
+        }
+        const parsed: {time:number;text:string}[] = [];
+        const pattern = /\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\]([^\r\n]*)/g;
+        for (const line of String(match.syncedLyrics).split(/\r?\n/)) {
+          let token: RegExpExecArray | null;
+          while ((token = pattern.exec(line)) !== null) {
+            const fraction = token[3] ? Number("0." + token[3]) : 0;
+            parsed.push({ time: Number(token[1]) * 60 + Number(token[2]) + fraction, text: token[4].trim() });
+          }
+          pattern.lastIndex = 0;
+        }
+        parsed.sort((a,b) => a.time-b.time);
+        if (!cancelled) {
+          setSyncedLyricLines(parsed);
+          setPlayerLyrics(parsed.map(line => line.text).filter(Boolean).join("\n"));
+          setLyricsStatus(parsed.length ? "Lirik sinkron ditemukan" : "Format timestamp lirik tidak dikenali");
+        }
+      } catch {
+        if (!cancelled) setLyricsStatus("Tidak dapat mengambil lirik. Periksa koneksi internet.");
+      }
+    };
+    void lookup();
+    return () => { cancelled = true; };
+  }, [active?.id, active?.title, active?.artist]);
+  const activeLyricIndex = syncedLyricLines.reduce((index, line, i) => line.time <= playhead ? i : index, -1);
+
   useEffect(() => { if (!nowPlayingOpen) return; try { const data = JSON.parse(localStorage.getItem("noxa-studio-notes-v1") || "{}"); setPlayerLyrics(typeof data.lyrics === "string" ? data.lyrics : ""); } catch { setPlayerLyrics(""); } }, [nowPlayingOpen]);
   function savePlayerLyrics(value: string) { setPlayerLyrics(value); try { const data = JSON.parse(localStorage.getItem("noxa-studio-notes-v1") || "{}"); localStorage.setItem("noxa-studio-notes-v1", JSON.stringify({ ...data, lyrics: value })); } catch { localStorage.setItem("noxa-studio-notes-v1", JSON.stringify({ lyrics: value, chords: "" })); } }
   useEffect(() => {
@@ -809,9 +862,12 @@ export function NoxaMusicPanel() {
           ) : (
             <div style={{width:"100%",maxWidth:520,margin:"auto",padding:"24px 0",display:"flex",flexDirection:"column",gap:18}}>
               <div style={{display:"flex",alignItems:"center",gap:12}}>{active.image && <img src={active.image} alt="" style={{width:54,height:54,objectFit:"cover",borderRadius:12}}/>}<div><strong style={{display:"block",fontSize:17}}>{active.title}</strong><span style={{fontSize:12,color:"#b5b7bd"}}>{active.artist}</span></div></div>
-              <div style={{textAlign:"center",padding:"25px 12px",borderTop:"1px solid #ffffff25",borderBottom:"1px solid #ffffff25"}}>{playerLyrics.trim()?playerLyrics.split("\n").filter(line=>line.trim()).map((line,index)=><p key={index} style={{fontSize:index===0?25:19,lineHeight:1.45,fontWeight:index===0?750:550,color:index===0?"#fff":"#a6a8b0",margin:"13px 0",textShadow:"0 2px 16px #000"}}>{line}</p>):<p style={{fontSize:19,color:"#c2c4ca",lineHeight:1.6}}>Lirik belum ditambahkan.<br/>Masukkan lirik di Music Studio.</p>}</div>
-              <p style={{fontSize:11,color:"#a5a7ae",textAlign:"center",lineHeight:1.5}}>Lirik tersimpan lokal. Penyorotan mengikuti waktu lagu memerlukan timestamp lirik.</p>
-              <textarea value={playerLyrics} onChange={e=>savePlayerLyrics(e.target.value)} placeholder="Tempel lirik yang kamu miliki atau berhak gunakan. Setiap baris akan ditampilkan terpisah." style={{width:"100%",minHeight:110,background:"#111318cc",color:"#fff",border:"1px solid #ffffff30",borderRadius:14,padding:13,fontSize:14,lineHeight:1.6,resize:"vertical"}}/>
+              <p style={{fontSize:11,color:"#c4c6cd",textAlign:"center"}}>{lyricsStatus}</p>
+              <div style={{textAlign:"center",padding:"25px 12px",borderTop:"1px solid #ffffff25",borderBottom:"1px solid #ffffff25",maxHeight:"48vh",overflowY:"auto",scrollBehavior:"smooth"}}>
+                {syncedLyricLines.length ? syncedLyricLines.map((line,index)=><p key={index} style={{fontSize:index===activeLyricIndex?26:18,lineHeight:1.5,fontWeight:index===activeLyricIndex?800:550,color:index===activeLyricIndex?"#fff":"#858993",opacity:index===activeLyricIndex?1:Math.max(.42,1-Math.abs(index-activeLyricIndex)*.12),transform:index===activeLyricIndex?"scale(1.025)":"scale(1)",transition:"color .28s ease, opacity .28s ease, transform .28s ease",margin:"15px 0",textShadow:index===activeLyricIndex?"0 0 24px #ffffff55":"none"}}>{line.text || "♪"}</p>) : playerLyrics.trim()?playerLyrics.split("\n").filter(line=>line.trim()).map((line,index)=><p key={index} style={{fontSize:19,lineHeight:1.5,color:"#c5c7cd",margin:"13px 0"}}>{line}</p>):<p style={{fontSize:19,color:"#c2c4ca",lineHeight:1.6}}>Lirik belum tersedia untuk lagu ini.</p>}
+              </div>
+              <p style={{fontSize:11,color:"#a5a7ae",textAlign:"center",lineHeight:1.5}}>Baris lirik aktif mengikuti posisi pemutaran apabila timestamp tersedia.</p>
+              <textarea value={playerLyrics} onChange={e=>savePlayerLyrics(e.target.value)} placeholder="Lirik manual (opsional) jika lirik otomatis tidak ditemukan." style={{width:"100%",minHeight:90,background:"#111318cc",color:"#fff",border:"1px solid #ffffff30",borderRadius:14,padding:13,fontSize:14,lineHeight:1.6,resize:"vertical"}}/>
               <div style={{display:"flex",justifyContent:"center",gap:12}}><button type="button" onClick={()=>setShowPlayerLyrics(false)} style={{border:"1px solid #ffffff35",background:"#ffffff12",color:"#fff",padding:"12px 17px",borderRadius:13}}>Kembali ke pemutar</button><button type="button" onClick={()=>void togglePlayback()} style={{border:0,background:"#f5f5f5",color:"#111",padding:"12px 17px",borderRadius:13}}>{playing?"Jeda":"Putar"}</button></div>
             </div>
           )}
