@@ -3,11 +3,10 @@ package com.nexora.oneai;
 import android.content.Intent;
 import android.net.Uri;
 import com.getcapacitor.Plugin;
+import com.getcapacitor.JSObject;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
-import org.json.JSONException;
-import org.json.JSONObject;
 
 @CapacitorPlugin(name = "SpotifyAuth")
 public class SpotifyAuthPlugin extends Plugin {
@@ -27,9 +26,9 @@ public class SpotifyAuthPlugin extends Plugin {
         if (plugin != null) plugin.notifyListeners("callback", callbackPayload(callback));
     }
 
-    private static JSONObject callbackPayload(String callback) {
-        JSONObject value = new JSONObject();
-        try { value.put("url", callback); } catch (JSONException ignored) {}
+    private static JSObject callbackPayload(String callback) {
+        JSObject value = new JSObject();
+        value.put("url", callback);
         return value;
     }
 
