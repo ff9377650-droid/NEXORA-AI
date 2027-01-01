@@ -205,7 +205,7 @@ export function NoxaMusicPanel() {
               if (cancelled) return;
               setTrackDuration(event.target.getDuration?.() || 0);
               setPlayhead(event.target.getCurrentTime?.() || 0);
-              setYoutubePlaying(false);
+              setYoutubePlaying(event.target.getPlayerState?.() === 1);
             },
             onError: (event: any) => {
               if (cancelled) return;
@@ -454,7 +454,7 @@ export function NoxaMusicPanel() {
     if (player?.[func]) { player[func](); return; }
     youtubeFrameRef.current?.contentWindow?.postMessage(
       JSON.stringify({ event: "command", func, args: [] }),
-      "https://www.youtube-nocookie.com"
+      "https://www.youtube.com"
     );
   }
 
@@ -766,7 +766,7 @@ export function NoxaMusicPanel() {
             <iframe
               ref={youtubeFrameRef}
               key={selectedYoutube.videoId}
-              src={`https://www.youtube-nocookie.com/embed/${encodeURIComponent(selectedYoutube.videoId)}?autoplay=0&controls=1&playsinline=1&enablejsapi=1&origin=${typeof window !== "undefined" ? window.location.origin : ""}`}
+              src={`https://www.youtube.com/embed/${encodeURIComponent(selectedYoutube.videoId)}?autoplay=1&controls=1&playsinline=1&enablejsapi=1&rel=0&origin=${typeof window !== "undefined" ? window.location.origin : ""}`}
               title={selectedYoutube.title}
               allow="autoplay; encrypted-media; picture-in-picture"
               allowFullScreen
