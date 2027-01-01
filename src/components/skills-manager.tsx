@@ -184,6 +184,7 @@ export function SkillsManager({ open, installed, onInstall, onRemove, onClose }:
     <section className="nx-skill-manager" role="dialog" aria-modal="true" aria-labelledby="nx-skill-title">
       <header className="nx-skill-head"><div className="nx-skill-brand"><span className="nx-skill-brand-icon"><Layers3 size={21}/></span><div><span className="nx-eyebrow">NEXORA WORKSPACE</span><h2 id="nx-skill-title">Plugin &amp; Skills</h2><p>Perluas kemampuan AI dengan skill yang kamu pasang.</p></div></div><button type="button" onClick={onClose} aria-label="Tutup"><X size={19}/></button></header>
       <div className="nx-skill-tabs"><button className={tab === "discover" ? "active" : ""} onClick={() => setTab("discover")}><Search size={14}/> Jelajahi</button><button className={tab === "installed" ? "active" : ""} onClick={() => setTab("installed")}><PackageCheck size={14}/> Terpasang <span>{installed.length}</span></button></div>
+      <div className="nx-skill-content">
       {tab === "discover" ? <>
         {skillPreview ? <section className="nx-skill-detail-page">
           <button type="button" className="nx-skill-back" onClick={() => setSkillPreview(null)}>‹ Kembali ke katalog</button>
@@ -223,6 +224,7 @@ export function SkillsManager({ open, installed, onInstall, onRemove, onClose }:
         <div className="nx-skill-results">{installed.length ? installed.map(skill => <article className="nx-skill-card" key={skill.id}><div className="nx-skill-card-main"><strong>{skill.name}</strong><small>/{skill.id.split("/").pop()} · {skill.source}</small><small>{skill.description}</small></div><button className="remove" type="button" onClick={() => onRemove(skill.id)}><Trash2 size={15}/> Hapus</button></article>) : <p className="nx-skill-empty">Belum ada skill terpasang. Cari atau upload skill untuk memulai.</p>}</div>
       </>}
       {error && <div className="nx-skill-error"><ShieldAlert size={15}/>{error}</div>}
+      </div>
       <footer className="nx-skill-foot">Skills adalah instruksi teks. File executable tidak dijalankan. Periksa isi dan sumber skill sebelum memasangnya.</footer>
     </section>
   </div>;
