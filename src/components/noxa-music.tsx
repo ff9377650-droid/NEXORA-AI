@@ -102,6 +102,9 @@ export function NoxaMusicPanel() {
   const [chords, setChords] = useState("");
   const [volume, setVolume] = useState(80);
   const [islandOpen, setIslandOpen] = useState(false);
+  const [nowPlayingOpen, setNowPlayingOpen] = useState(false);
+  const [playhead, setPlayhead] = useState(0);
+  const [trackDuration, setTrackDuration] = useState(0);
   const [notesLoaded, setNotesLoaded] = useState(false);
   const [spotifyToken, setSpotifyToken] = useState<SpotifyToken | null>(null);
   const [spotifyPlaylists, setSpotifyPlaylists] = useState<SpotifyPlaylist[]>([]);
@@ -595,6 +598,8 @@ export function NoxaMusicPanel() {
         preload="metadata"
         playsInline
         onEnded={nextTrack}
+        onTimeUpdate={event => setPlayhead(event.currentTarget.currentTime || 0)}
+        onLoadedMetadata={event => setTrackDuration(Number.isFinite(event.currentTarget.duration) ? event.currentTarget.duration : 0)}
         onPause={() => setPlaying(false)}
         onPlay={() => setPlaying(true)}
         onVolumeChange={event => setVolume(event.currentTarget.volume * 100)}
@@ -756,7 +761,7 @@ export function NoxaMusicPanel() {
       {active && (
         <button className="noxa-island" onClick={() => setIslandOpen(!islandOpen)}>
           <span className="noxa-island-art"><AudioLines size={18} /></span>
-          <span className="noxa-island-title">{active.title}</span>
+          <span className="noxa-island-title" onClick={event=>{event.stopPropagation();setNowPlayingOpen(true);}}>{active.title}</span>
           <span className="noxa-island-action">{playing ? <Pause size={17} /> : <Play size={17} />}</span>
           <ChevronDown size={15} />
         </button>
@@ -767,6 +772,7 @@ export function NoxaMusicPanel() {
           <strong>{active.title}</strong>
           <span>{active.artist}</span>
           <div>
+            <button onClick={()=>setNowPlayingOpen(true)} aria-label="Buka pemutar lengkap"><AudioLines /></button>
             <button onClick={previousTrack}><SkipBack /></button>
             <button onClick={togglePlayback}>{playing ? <Pause /> : <Play />}</button>
             <button onClick={nextTrack}><SkipForward /></button>
@@ -774,6 +780,50 @@ export function NoxaMusicPanel() {
               <Download />
             </button>
             <Heart />
+          </div>
+        </div>
+      )}
+
+
+      {nowPlayingOpen && active && (
+        <div role="dialog" aria-modal="true" aria-label="Now Playing" style={{position:"fixed",inset:0,zIndex:120,background:"#08090bf5",color:"#fff",display:"flex",flexDirection:"column",padding:"max(22px, env(safe-area-inset-top)) 22px max(24px, env(safe-area-inset-bottom))",overflowY:"auto"}}>
+          <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",minHeight:44}}>
+            <button type="button" onClick={()=>setNowPlayingOpen(false)} aria-label="Tutup pemutar" style={{border:0,background:"#1b1d21",color:"#fff",borderRadius:14,width:42,height:42,fontSize:23}}>⌄</button>
+            <span style={{fontSize:11,letterSpacing:2,color:"#a6a8ae"}}>NOW PLAYING</span>
+            <span style={{width:42}}/>
+          </div>
+          <div style={{flex:1,display:"flex",flexDirection:"column",justifyContent:"center",width:"100%",maxWidth:520,margin:"0 auto"}}>
+            <div style={{width:"min(78vw,390px)",aspectRatio:"1",margin:"28px auto 34px",borderRadius:26,overflow:"hidden",background:active.image ? ("linear-gradient(180deg,#0000,#0005),url(" + active.image + ") center/cover") : "radial-gradient(circle at 30% 20%,#66616a,#24262b 55%,#111214)",boxShadow:"0 24px 80px #0009",display:"grid",placeItems:"center"}}>
+              {!active.image && <AudioLines size={76} strokeWidth={1.1} color="#d5d5d8"/>}
+            </div>
+            <div style={{display:"flex",alignItems:"center",gap:12}}>
+              <div style={{minWidth:0,flex:1}}>
+                <h2 style={{fontSize:25,lineHeight:1.2,margin:"0 0 7px",fontWeight:750,overflowWrap:"anywhere"}}>{active.title}</h2>
+                <p style={{margin:0,color:"#a4a6ad",fontSize:15}}>{active.artist}</p>
+              </div>
+              <span style={{color:"#ddd",fontSize:24}}>♡</span>
+            </div>
+            <div style={{marginTop:30}}>
+              <input aria-label="Posisi lagu" type="range" min="0" max={Math.max(trackDuration,1)} step="0.1" value={Math.min(playhead,trackDuration||0)} disabled={!trackDuration || Capacitor.isNativePlatform()} onChange={e=>{const value=Number(e.target.value);setPlayhead(value);if(audioRef.current)audioRef.current.currentTime=value;}} style={{width:"100%",accentColor:"#f5f5f5"}}/>
+              <div style={{display:"flex",justifyContent:"space-between",fontSize:11,color:"#9699a1",fontVariantNumeric:"tabular-nums",marginTop:5}}>
+                <span>{Math.floor(playhead/60).toString().padStart(2,"0")}:{Math.floor(playhead%60).toString().padStart(2,"0")}</span>
+                <span>{trackDuration ? (Math.floor(trackDuration/60).toString().padStart(2,"0")+":"+Math.floor(trackDuration%60).toString().padStart(2,"0")) : "--:--"}</span>
+              </div>
+            </div>
+            <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginTop:26}}>
+              <button type="button" onClick={previousTrack} aria-label="Lagu sebelumnya" style={{border:0,background:"transparent",color:"#ddd"}}><SkipBack size={25}/></button>
+              <button type="button" onClick={()=>void togglePlayback()} aria-label={playing?"Jeda":"Putar"} style={{width:68,height:68,border:0,borderRadius:50,background:"#f5f5f5",color:"#101114",display:"grid",placeItems:"center"}}>{playing?<Pause size={28} fill="currentColor"/>:<Play size={28} fill="currentColor"/>}</button>
+              <button type="button" onClick={nextTrack} aria-label="Lagu berikutnya" style={{border:0,background:"transparent",color:"#ddd"}}><SkipForward size={25}/></button>
+            </div>
+            <div style={{display:"flex",alignItems:"center",gap:12,marginTop:30,color:"#a5a7ae"}}>
+              <Volume2 size={17}/>
+              <input aria-label="Volume" type="range" min="0" max="100" value={volume} onChange={e=>{const value=Number(e.target.value);setVolume(value);if(audioRef.current)audioRef.current.volume=value/100;}} style={{flex:1,accentColor:"#ddd"}}/>
+              <span style={{fontSize:11,width:30,textAlign:"right"}}>{Math.round(volume)}%</span>
+            </div>
+            <div style={{display:"flex",justifyContent:"center",marginTop:27}}>
+              <button type="button" onClick={()=>{setNowPlayingOpen(false);setTab("profile");}} style={{border:"1px solid #303238",background:"#15171a",color:"#e8e8eb",padding:"11px 18px",borderRadius:14,fontSize:12}}>Buka Music Studio</button>
+            </div>
+            {Capacitor.isNativePlatform() && <p style={{fontSize:11,color:"#777b83",textAlign:"center",marginTop:15}}>Kontrol posisi lagu tidak tersedia untuk sumber pemutaran native ini.</p>}
           </div>
         </div>
       )}
