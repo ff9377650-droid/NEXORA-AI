@@ -4,6 +4,7 @@ import { startAmbient } from "@/lib/noxa-ambient";
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import { saveAudioTrack, getAudioTracks, deleteAudioTrack } from "@/lib/noxa-storage";
 import { useEffect, useRef, useState } from "react";
+import type { PluginListenerHandle } from "@capacitor/core";
 import {
   AudioLines, Music2, Play, Pause, SkipBack, SkipForward,
   ListMusic, Search, Download, Heart, Upload, Volume2,
@@ -12,6 +13,33 @@ import {
 
 type NoxaPlaybackBridge = { play(options: { url: string; title: string; artist: string }): Promise<void>; pause(): Promise<void>; stop(): Promise<void> };
 const NoxaPlayback = registerPlugin<NoxaPlaybackBridge>("NoxaPlayback");
+
+type SpotifyAuthBridge = {
+  openAuthorization(options: { url: string }): Promise<void>;
+  getPendingCallback(): Promise<{ url?: string } | void>;
+  clearPendingCallback(): Promise<void>;
+  addListener(eventName: "callback", listenerFunc: (event: { url: string }) => void): Promise<PluginListenerHandle>;
+};
+const SpotifyAuth = registerPlugin<SpotifyAuthBridge>("SpotifyAuth");
+const SPOTIFY_CLIENT_ID = "0b986f96f7f1444b8c1655ca8a36e39c";
+const SPOTIFY_REDIRECT_URI = "com.nexora.oneai://spotify-callback";
+const SPOTIFY_SCOPES = ["playlist-read-private", "playlist-read-collaborative", "user-read-private"];
+type SpotifyToken = { access_token: string; expires_in: number; token_type: string };
+type SpotifyPlaylist = { id: string; name: string; images?: { url: string }[]; tracks?: { total: number } };
+function base64Url(bytes: Uint8Array) {
+  let binary = "";
+  bytes.forEach(byte => { binary += String.fromCharCode(byte); });
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+function randomUrlSafe(length: number) {
+  const bytes = new Uint8Array(length);
+  crypto.getRandomValues(bytes);
+  return base64Url(bytes).slice(0, length);
+}
+async function createSpotifyChallenge(verifier: string) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
+  return base64Url(new Uint8Array(digest));
+}
 
 type Track = {
   id: string;
@@ -74,6 +102,30 @@ export function NoxaMusicPanel() {
   const [volume, setVolume] = useState(80);
   const [islandOpen, setIslandOpen] = useState(false);
   const [notesLoaded, setNotesLoaded] = useState(false);
+  const [spotifyToken, setSpotifyToken] = useState<SpotifyToken | null>(null);
+  const [spotifyPlaylists, setSpotifyPlaylists] = useState<SpotifyPlaylist[]>([]);
+  const [spotifyStatus, setSpotifyStatus] = useState("");
+  const [spotifyBusy, setSpotifyBusy] = useState(false);
+  const spotifyListenerRef = useRef<PluginListenerHandle | null>(null);
+
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    let mounted = true;
+    const handleCallback = (url: string) => {
+      if (mounted && url.startsWith(SPOTIFY_REDIRECT_URI)) void finishSpotifyAuthorization(url);
+    };
+    SpotifyAuth.addListener("callback", event => handleCallback(event.url))
+      .then(listener => { spotifyListenerRef.current = listener; })
+      .catch(() => setSpotifyStatus("Tidak dapat menyiapkan callback Spotify."));
+    SpotifyAuth.getPendingCallback()
+      .then(result => { if (result?.url) handleCallback(result.url); })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+      void spotifyListenerRef.current?.remove();
+      spotifyListenerRef.current = null;
+    };
+  }, []);
 
   const active = tracks[current];
   useEffect(() => {
@@ -279,6 +331,81 @@ export function NoxaMusicPanel() {
 
   // Spotify playback is delegated to the official Spotify app/site. NEXORA
   // does not proxy streams, remove ads, or bypass Spotify subscription rules.
+  async function connectSpotify() {
+    if (!Capacitor.isNativePlatform()) {
+      setSpotifyStatus("Hubungkan Spotify tersedia melalui aplikasi Android NEXORA.");
+      return;
+    }
+    setSpotifyBusy(true);
+    setSpotifyStatus("");
+    try {
+      const verifier = randomUrlSafe(64);
+      const state = randomUrlSafe(32);
+      const challenge = await createSpotifyChallenge(verifier);
+      sessionStorage.setItem("noxa_spotify_verifier", verifier);
+      sessionStorage.setItem("noxa_spotify_state", state);
+      const params = new URLSearchParams({
+        client_id: SPOTIFY_CLIENT_ID, response_type: "code",
+        redirect_uri: SPOTIFY_REDIRECT_URI, code_challenge_method: "S256",
+        code_challenge: challenge, state, scope: SPOTIFY_SCOPES.join(" ")
+      });
+      await SpotifyAuth.openAuthorization({ url: "https://accounts.spotify.com/authorize?" + params.toString() });
+    } catch (error) {
+      setSpotifyStatus(error instanceof Error ? error.message : "Gagal membuka Spotify.");
+    } finally { setSpotifyBusy(false); }
+  }
+
+  async function finishSpotifyAuthorization(callbackUrl: string) {
+    setSpotifyBusy(true);
+    try {
+      const callback = new URL(callbackUrl);
+      const expectedState = sessionStorage.getItem("noxa_spotify_state");
+      const verifier = sessionStorage.getItem("noxa_spotify_verifier");
+      sessionStorage.removeItem("noxa_spotify_state");
+      sessionStorage.removeItem("noxa_spotify_verifier");
+      await SpotifyAuth.clearPendingCallback().catch(() => {});
+      if (callback.searchParams.get("error")) throw new Error("Izin Spotify ditolak atau tidak diberikan.");
+      const code = callback.searchParams.get("code");
+      if (!code || !expectedState || callback.searchParams.get("state") !== expectedState || !verifier)
+        throw new Error("Callback Spotify tidak valid. Silakan hubungkan ulang.");
+      const body = new URLSearchParams({
+        client_id: SPOTIFY_CLIENT_ID, grant_type: "authorization_code", code,
+        redirect_uri: SPOTIFY_REDIRECT_URI, code_verifier: verifier
+      });
+      const response = await fetch("https://accounts.spotify.com/api/token", {
+        method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body
+      });
+      const token = await response.json();
+      if (!response.ok || !token.access_token) throw new Error(token.error_description || "Spotify gagal memberikan token akses.");
+      setSpotifyToken(token as SpotifyToken);
+      setSpotifyStatus("Spotify berhasil terhubung.");
+      await loadSpotifyPlaylists(token.access_token);
+    } catch (error) {
+      setSpotifyStatus(error instanceof Error ? error.message : "Autentikasi Spotify gagal.");
+    } finally { setSpotifyBusy(false); }
+  }
+
+  async function loadSpotifyPlaylists(accessToken = spotifyToken?.access_token) {
+    if (!accessToken) return;
+    setSpotifyBusy(true);
+    try {
+      const response = await fetch("https://api.spotify.com/v1/me/playlists?limit=50", {
+        headers: { Authorization: `Bearer ${accessToken}` }
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error?.message || "Tidak dapat memuat playlist Spotify.");
+      setSpotifyPlaylists(data.items || []);
+    } catch (error) {
+      setSpotifyStatus(error instanceof Error ? error.message : "Gagal memuat playlist Spotify.");
+    } finally { setSpotifyBusy(false); }
+  }
+
+  function disconnectSpotify() {
+    setSpotifyToken(null);
+    setSpotifyPlaylists([]);
+    setSpotifyStatus("Sesi Spotify di aplikasi ini telah diputus.");
+  }
+
   function openSpotifySearch() {
     const search = query.trim();
     const url = search
@@ -607,6 +734,19 @@ export function NoxaMusicPanel() {
         <div className="noxa-content-card noxa-profile-page">
           <div className="noxa-profile-heading"><div className="noxa-profile-avatar"><Headphones size={28}/></div><div><span className="noxa-label">NOXA MUSIC</span><h2>Your listening space</h2><p>Pengaturan dan fitur tambahan.</p></div></div>
           <div className="noxa-profile-actions"><button onClick={() => setTab("library")}><ListMusic/><span><strong>My Library</strong><small>{tracks.length} audio tersimpan</small></span><ChevronDown/></button><button onClick={() => setTab("search")}><Search/><span><strong>Discover music</strong><small>Cari musik melalui YouTube</small></span><ChevronDown/></button></div>
+          <div className="noxa-section-heading"><div><h2>Spotify Connect</h2><p>Hubungkan akun untuk melihat playlist Spotify kamu.</p></div></div>
+          <div className="noxa-profile-actions">
+            {spotifyToken ? <>
+              <button type="button" onClick={() => void loadSpotifyPlaylists()} disabled={spotifyBusy}><span><strong>Perbarui playlist</strong><small>{spotifyPlaylists.length} playlist dimuat</small></span><span>{spotifyBusy ? "Memuat..." : "Refresh"}</span></button>
+              <button type="button" onClick={disconnectSpotify}><span><strong>Putuskan Spotify</strong><small>Hapus token dari sesi aplikasi</small></span><span>Disconnect</span></button>
+            </> : <button type="button" onClick={() => void connectSpotify()} disabled={spotifyBusy}><span><strong>Hubungkan Spotify</strong><small>Login resmi menggunakan OAuth PKCE</small></span><span>{spotifyBusy ? "Menghubungkan..." : "Connect"}</span></button>}
+          </div>
+          {spotifyStatus && <p className="noxa-helper" role="status">{spotifyStatus}</p>}
+          {spotifyPlaylists.length > 0 && <div className="noxa-track-list">{spotifyPlaylists.map(playlist => <div className="noxa-track-row" key={playlist.id}>
+            {playlist.images?.[0]?.url ? <img src={playlist.images[0].url} alt="" width="54" height="54" style={{objectFit:"cover",borderRadius:8}} /> : <span className="noxa-track-icon"><Music2 size={19}/></span>}
+            <span className="noxa-track-name"><strong>{playlist.name}</strong><small>{playlist.tracks?.total ?? 0} lagu · Playlist Spotify</small></span>
+            <button type="button" className="noxa-outline-button" onClick={() => window.open("https://open.spotify.com/playlist/" + encodeURIComponent(playlist.id), "_blank", "noopener,noreferrer")}>Buka</button>
+          </div>)}</div>}
           <div className="noxa-section-heading"><div><h2>Studio tools</h2><p>Fitur tambahan Noxa Music.</p></div></div>
           <label className="noxa-field-label">Lyrics & Chords</label><textarea value={lyrics} onChange={event => setLyrics(event.target.value)} placeholder="Catatan lirik yang kamu miliki atau berhak gunakan..."/>
           <label className="noxa-field-label">Chords</label><textarea value={chords} onChange={event => setChords(event.target.value)} placeholder="Contoh: C - G - Am - F"/>
