@@ -265,19 +265,28 @@ export function NoxaMusicPanel() {
   }, [selectedYoutube?.videoId, selectedYoutube?.title, selectedYoutube?.artist, active?.id, active?.title, active?.artist]);
   const activeLyricIndex = syncedLyricLines.reduce((index, line, i) => line.time <= playhead ? i : index, -1);
   useEffect(() => {
-    if (!selectedYoutube || !youtubeFrameRef.current) return;
+    // YouTube replaces its target element with an iframe. Keep that target
+    // outside React's managed children so React never tries to remove a node
+    // that the YouTube API has already replaced.
+    const container = youtubeFrameRef.current;
+    if (!selectedYoutube || !container) return;
     let cancelled = false;
     let started = false;
     let waitId: number | undefined;
     let timeoutId: number | undefined;
     let playerInstance: any = null;
     const startPlayer = () => {
-      if (cancelled || started || !youtubeFrameRef.current || !(window as any).YT?.Player) return;
+      if (cancelled || started || !container || !(window as any).YT?.Player) return;
       started = true;
       if (waitId) window.clearInterval(waitId);
       if (timeoutId) window.clearTimeout(timeoutId);
       try {
-        const instance = new (window as any).YT.Player(youtubeFrameRef.current, {
+        const target = document.createElement("div");
+        target.style.width = "100%";
+        target.style.height = "100%";
+        target.style.minHeight = "220px";
+        container.replaceChildren(target);
+        const instance = new (window as any).YT.Player(target, {
           videoId: selectedYoutube.videoId,
           playerVars: {
             autoplay: 1,
@@ -346,6 +355,8 @@ export function NoxaMusicPanel() {
       if (timeoutId) window.clearTimeout(timeoutId);
       try { playerInstance?.destroy?.(); } catch { /* Ignore teardown errors from the previous player. */ }
       if (youtubePlayerRef.current === playerInstance) youtubePlayerRef.current = null;
+      // Clear only the container captured by this effect, never a newer player.
+      try { container.replaceChildren(); } catch { /* The container may already be detached. */ }
     };
   }, [selectedYoutube?.videoId]);
   useEffect(() => {
