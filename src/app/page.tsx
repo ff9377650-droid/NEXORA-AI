@@ -237,7 +237,6 @@ export default function HomePage() {
   const [paymentSuccess, setPaymentSuccess] = useState(false);
   const [usageRows, setUsageRows] = useState<UsageLedgerRow[]>([]);
   const [usageLoading, setUsageLoading] = useState(false);
-  const [reviewTokens, setReviewTokens] = useState<Record<string,string>>({});
   const [reviewNotes, setReviewNotes] = useState<Record<string,string>>({});
   const [bugReports, setBugReports] = useState<any[]>([]);
   const [bugReportsBusy, setBugReportsBusy] = useState(false);
@@ -350,12 +349,8 @@ export default function HomePage() {
 
   async function reviewTopup(orderId: string, status: "approved" | "rejected") {
     try {
-      const raw = reviewTokens[orderId] || "";
-      if (status === "approved" && raw && (!Number.isSafeInteger(Number(raw)) || Number(raw) <= 0)) {
-        setNotice("Jumlah token harus berupa angka positif."); return;
-      }
-      await walletRequest("review", "POST", { orderId, status, tokens: status === "approved" && raw ? Number(raw) : null, note: reviewNotes[orderId] || "" });
-      setNotice(status === "approved" ? "Pembayaran disetujui dan token ditambahkan." : "Pembayaran ditolak.");
+      await walletRequest("review", "POST", { orderId, status, tokens: null, note: reviewNotes[orderId] || "" });
+      setNotice(status === "approved" ? "Pembayaran disetujui dan token paket otomatis ditambahkan." : "Pembayaran ditolak.");
       await loadAdminDashboard();
     } catch (error) { setNotice(error instanceof Error ? error.message : "Verifikasi gagal."); }
   }
@@ -1360,9 +1355,23 @@ export default function HomePage() {
                   {selectedBugReport ? <div className="nx-bug-detail"><div className="nx-bug-detail-head"><div><span className="eyebrow">DETAIL LAPORAN</span><h3>{selectedBugReport.reporter_name}</h3></div><button type="button" className="token-back-button" onClick={()=>setSelectedBugReport(null)}>Tutup</button></div><dl><dt>Email akun</dt><dd>{selectedBugReport.email||"-"}</dd><dt>Waktu laporan</dt><dd>{new Date(selectedBugReport.created_at).toLocaleString("id-ID")}</dd><dt>Versi aplikasi</dt><dd>{selectedBugReport.app_version||"-"}</dd><dt>User agent</dt><dd className="nx-bug-agent">{selectedBugReport.user_agent||"Tidak tersedia"}</dd></dl><div className="nx-bug-description"><strong>Deskripsi kendala</strong><p>{selectedBugReport.report_text}</p></div><label className="nx-bug-field">Status laporan<select value={selectedBugReport.status} onChange={event=>setSelectedBugReport((current:any)=>({...current,status:event.target.value}))}><option value="open">Baru</option><option value="reviewing">Sedang ditinjau</option><option value="resolved">Selesai</option><option value="closed">Ditutup</option></select></label><label className="nx-bug-field">Catatan internal admin<textarea rows={4} maxLength={5000} value={bugAdminNote} onChange={event=>setBugAdminNote(event.target.value)} placeholder="Tulis hasil pemeriksaan atau tindak lanjut..."/></label><button type="button" className="token-primary-button" disabled={bugReportSaving} onClick={updateBugReport}>{bugReportSaving?"Menyimpan...":"Simpan perubahan"}</button></div> : <div className="nx-bug-placeholder"><strong>Pilih laporan untuk melihat detail</strong><p>Informasi perangkat dan catatan tindak lanjut akan ditampilkan di sini.</p></div>}
                 </div>
               </section>
-              <h2>Verifikasi Pembayaran</h2>
-              {adminData.orders.filter((o:any)=>o.status==="under_review").length===0 && <p className="token-info-note">Belum ada bukti pembayaran yang menunggu verifikasi.</p>}
-              {adminData.orders.filter((o:any)=>o.status==="under_review").map((order:any)=><div className="token-info-note" key={order.id}><strong>{order.order_code} · {formatRupiah(Number(order.amount_idr))}</strong><p>Pengguna: {adminData.users.find((u:any)=>u.id===order.user_id)?.email || order.user_id}</p>{adminData.proofUrls[order.id] && <p><a href={adminData.proofUrls[order.id]} target="_blank" rel="noreferrer">Lihat bukti pembayaran</a></p>}<label>Token yang diberikan (kosong = token paket)<input type="number" min="1" value={reviewTokens[order.id]||""} onChange={e=>setReviewTokens(v=>({...v,[order.id]:e.target.value}))} /></label><label>Catatan admin<input value={reviewNotes[order.id]||""} onChange={e=>setReviewNotes(v=>({...v,[order.id]:e.target.value}))} /></label><div className="admin-review-actions"><button className="token-primary-button" onClick={()=>reviewTopup(order.id,"approved")}>Verifikasi &amp; Tambah Token</button><button className="token-back-button" onClick={()=>reviewTopup(order.id,"rejected")}>Tolak</button></div></div>)}
+              <section className="nx-payment-admin">
+                <div className="nx-payment-admin-head"><div><span className="eyebrow">PEMBAYARAN MASUK</span><h2>Verifikasi Pembayaran</h2><p>Token dihitung otomatis dari paket pesanan. Admin cukup memeriksa bukti dan menyetujui pembayaran.</p></div><span className="nx-payment-count">{adminData.orders.filter((o:any)=>o.status==="under_review").length} menunggu</span></div>
+                {adminData.orders.filter((o:any)=>o.status==="under_review").length===0 && <div className="nx-payment-empty"><strong>Tidak ada pembayaran tertunda</strong><p>Pesanan yang mengirim bukti pembayaran akan muncul di sini.</p></div>}
+                <div className="nx-payment-list">
+                  {adminData.orders.filter((o:any)=>o.status==="under_review").map((order:any)=>{
+                    const user=adminData.users.find((u:any)=>u.id===order.user_id);
+                    return <article className="nx-payment-card" key={order.id}>
+                      <div className="nx-payment-card-top"><div><span className="nx-payment-label">NOMOR PESANAN</span><strong>{order.order_code}</strong></div><span className="nx-payment-status">Menunggu verifikasi</span></div>
+                      <div className="nx-payment-amount"><span>Total pembayaran</span><strong>{formatRupiah(Number(order.amount_idr))}</strong></div>
+                      <div className="nx-payment-details"><div><span>Akun pengguna</span><strong>{user?.email || order.user_id}</strong></div><div><span>Token paket otomatis</span><strong>{formatTokens(Number(order.package_tokens))} token</strong></div><div><span>Dikirim</span><strong>{order.submitted_at ? new Date(order.submitted_at).toLocaleString("id-ID") : "-"}</strong></div></div>
+                      {adminData.proofUrls[order.id] ? <a className="nx-payment-proof" href={adminData.proofUrls[order.id]} target="_blank" rel="noreferrer"><span>Lihat bukti pembayaran</span><strong>Buka bukti ↗</strong></a> : <p className="nx-payment-no-proof">Bukti pembayaran tidak tersedia.</p>}
+                      <label className="nx-payment-note">Catatan admin (opsional)<input value={reviewNotes[order.id]||""} onChange={e=>setReviewNotes(v=>({...v,[order.id]:e.target.value}))} placeholder="Tambahkan catatan jika diperlukan" /></label>
+                      <div className="nx-payment-actions"><button className="token-primary-button" onClick={()=>reviewTopup(order.id,"approved")}>Verifikasi &amp; Tambah {formatTokens(Number(order.package_tokens))} Token</button><button className="token-back-button" onClick={()=>reviewTopup(order.id,"rejected")}>Tolak pembayaran</button></div>
+                    </article>;
+                  })}
+                </div>
+              </section>
               <h2>Pantau Akun Pengguna</h2>
               <div className="token-info-note">{adminData.users.map((u:any)=><button type="button" className="admin-user-row" key={u.id} onClick={()=>setSelectedAdminUser(u)}><span><strong>{u.email || u.id}</strong><small>Daftar: {u.created_at ? new Date(u.created_at).toLocaleDateString("id-ID") : "-"} · Login terakhir: {u.last_sign_in_at ? new Date(u.last_sign_in_at).toLocaleString("id-ID") : "Belum ada"}</small></span><span className="admin-user-balance">{formatTokens(Number(u.token_balance))} token</span></button>)}</div>
               {selectedAdminUser && <div className="admin-user-modal-backdrop" role="presentation" onClick={()=>setSelectedAdminUser(null)}><section className="admin-user-modal" role="dialog" aria-modal="true" aria-label="Detail pengguna" onClick={event=>event.stopPropagation()}><div className="admin-user-modal-head"><div><span className="eyebrow">DETAIL PENGGUNA</span><h3>{selectedAdminUser.email || selectedAdminUser.id}</h3></div><button type="button" onClick={()=>setSelectedAdminUser(null)} aria-label="Tutup">×</button></div><dl><dt>User ID</dt><dd>{selectedAdminUser.id}</dd><dt>Role</dt><dd>{selectedAdminUser.role || "user"}</dd><dt>Saldo token</dt><dd>{formatTokens(Number(selectedAdminUser.token_balance))}</dd><dt>Login terakhir</dt><dd>{selectedAdminUser.last_sign_in_at ? new Date(selectedAdminUser.last_sign_in_at).toLocaleString("id-ID") : "Belum ada"}</dd><dt>Platform perangkat</dt><dd>{selectedAdminUser.device_platform || "Belum dilaporkan"}</dd><dt>User agent</dt><dd className="admin-user-agent">{selectedAdminUser.user_agent || "Belum tersedia. Informasi akan muncul setelah pengguna membuka aplikasi versi terbaru."}</dd><dt>Terakhir terpantau</dt><dd>{selectedAdminUser.device_last_seen_at ? new Date(selectedAdminUser.device_last_seen_at).toLocaleString("id-ID") : "Belum tersedia"}</dd></dl><button className="token-back-button" onClick={()=>setSelectedAdminUser(null)}>Tutup detail</button></section></div>}
