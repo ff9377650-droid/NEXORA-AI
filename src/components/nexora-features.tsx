@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   Check, CloudSun, Droplets, LoaderCircle, MapPin,
-  Newspaper, RefreshCw, Search, Wind, X, ChevronDown
+  Newspaper, RefreshCw, Search, Wind, X, ChevronDown, BrainCircuit
 } from "lucide-react";
 
 const API = (
@@ -24,12 +24,16 @@ export function ModelPanel({
   models,
   loading,
   selectedModel,
-  onSelect
+  onSelect,
+  reasoningEffort,
+  onReasoningChange
 }: {
   models: NexoraModel[];
   loading: boolean;
   selectedModel: string;
   onSelect: (id: string) => void;
+  reasoningEffort: string;
+  onReasoningChange: (value: string) => void;
 }) {
   const [sort, setSort] = useState("recommended");
   const [query, setQuery] = useState("");
@@ -66,7 +70,7 @@ export function ModelPanel({
           <span className="nx-model-dot" />
           <span>
             <strong>{selected?.name || selected?.id || "Pilih Model AI"}</strong>
-            <small>{selected ? "Model aktif" : "Belum ada model dipilih"}</small>
+            <small>{selected ? `Model aktif · Reasoning ${reasoningEffort.toUpperCase()}` : "Belum ada model dipilih"}</small>
           </span>
         </span>
         <span className="nx-model-trigger-action">
@@ -133,6 +137,27 @@ export function ModelPanel({
                 {visible.length === 0 && <div className="nx-empty">Model tidak ditemukan.</div>}
               </div>
             )}
+            <section className="nx-reasoning-panel" aria-label="Pengaturan reasoning">
+              <div className="nx-reasoning-heading">
+                <span className="nx-reasoning-icon"><BrainCircuit size={18} /></span>
+                <div><strong>Reasoning Level</strong><small>Atur kedalaman penalaran untuk permintaan berikutnya.</small></div>
+              </div>
+              <div className="nx-reasoning-options">
+                {[
+                  ["minimal", "Terendah", "Respons lebih cepat"],
+                  ["low", "Rendah", "Tugas sederhana"],
+                  ["medium", "Sedang", "Seimbang"],
+                  ["high", "Tinggi", "Analisis mendalam"],
+                  ["xhigh", "Maksimum", "Penalaran intensif"]
+                ].map(([value, label, description]) => (
+                  <button type="button" key={value} className={reasoningEffort === value ? "nx-reasoning-option active" : "nx-reasoning-option"} onClick={() => onReasoningChange(value)}>
+                    <span className="nx-reasoning-option-copy"><strong>{label}</strong><small>{description}</small></span>
+                    <span className="nx-reasoning-radio" />
+                  </button>
+                ))}
+              </div>
+              <p className="nx-footnote">Efek reasoning mengikuti dukungan model dan provider. Model yang tidak mendukung parameter ini dapat mengabaikannya.</p>
+            </section>
             <p className="nx-footnote">Pilih model untuk mengaktifkannya. Popup akan tertutup otomatis.</p>
           </section>
         </div>
@@ -204,11 +229,13 @@ export function NewsPanel() {
         </button>
       </div>
 
-      <div className="nx-categories">
+      <div className="nx-categories" role="tablist" aria-label="Kategori berita">
         {categories.map(([value, label]) => (
           <button
             key={value}
             className={category === value ? "selected" : ""}
+            role="tab"
+            aria-selected={category === value}
             onClick={() => {
               setCategory(value);
               void load(value);
@@ -228,7 +255,7 @@ export function NewsPanel() {
       {error && <div className="nx-error">{error}</div>}
 
       {!loading && !error && (
-        <div className="nx-news-list">
+        <div className="nx-news-list" key={category}>
           {items.map((item, index) => (
             <article className="nx-news-card" key={`${item.link}-${index}`}>
               {item.image && (
