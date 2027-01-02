@@ -181,6 +181,10 @@ module.exports = async function handler(req, res) {
       });
     }
     const requestBody = { model, messages, max_tokens: maxTokens };
+    const reasoningEffort = String(body.reasoning_effort || "medium");
+    if (["minimal", "low", "medium", "high", "xhigh"].includes(reasoningEffort)) {
+      requestBody.reasoning_effort = reasoningEffort;
+    }
     const requestUrl = config.baseUrl + "/chat/completions";
     const response = await fetch(requestUrl, {
       method: "POST",
